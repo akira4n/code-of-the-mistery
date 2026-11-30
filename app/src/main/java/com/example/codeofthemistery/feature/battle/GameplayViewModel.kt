@@ -22,6 +22,7 @@ import com.example.codeofthemistery.domain.repository.AuthRepository
 import com.example.codeofthemistery.domain.repository.ChapterRepository
 import com.example.codeofthemistery.domain.repository.InventoryRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -95,6 +96,8 @@ data class GameplayUiState(
     // Help Materi ("?")
     val activeHelpMateri: HelpMateriInfo? = null,
     // Modals & end states
+    val isLootChestOpening: Boolean = false,
+    val lootBurstTrigger: Int = 0,
     val isPaused: Boolean = false,
     val lootRewardModalItem: OwnedItem? = null,
     val isCompleted: Boolean = false,
@@ -121,6 +124,8 @@ class GameplayViewModel(
 
     private var activeUserId: String? = null
     private var combatTextSeq = 0
+    private var heroAnimJob: Job? = null
+    private var enemyAnimJob: Job? = null
 
     init {
         loadStepAt(0)
@@ -162,6 +167,9 @@ class GameplayViewModel(
         val steps = script.steps
         if (index !in steps.indices) return
         val step = steps[index]
+
+        heroAnimJob?.cancel()
+        enemyAnimJob?.cancel()
 
         val uid = activeUserId
         if (uid != null && step is SceneStep.NarrationStep && step.unlockClue != null) {
@@ -212,6 +220,7 @@ class GameplayViewModel(
                 enemyStatusLabel = nextStatusLabel,
                 clueSavedToast = (step as? SceneStep.NarrationStep)?.unlockClue?.let { "Clue Tersimpan: ${it.title}" },
                 battleBanner = (step as? SceneStep.NarrationStep)?.let { null } ?: state.battleBanner,
+                isLootChestOpening = false,
                 // Reset step-scoped controls
                 branchSelectedOption = null,
                 selectedBugLine = null,
@@ -295,7 +304,6 @@ class GameplayViewModel(
                     selectedBugLine = lineIndex,
                     bugHuntPassed = true,
                     bugHuntFeedback = "Tepat! ${step.explanation}",
-                    heroAnim = HeroAnimState.SKILL_1,
                     enemyAnim = if (nextEnemyHp == 0) EnemyAnimState.DEATH else EnemyAnimState.IDLE,
                     enemyHp = nextEnemyHp,
                     enemyHitTrigger = it.enemyHitTrigger + 1,
@@ -307,7 +315,7 @@ class GameplayViewModel(
                     battleBanner = "Bug Ditemukan! -${step.damageToEnemy} HP ke ${step.enemyName} (+15 ESPRIT)"
                 )
             }
-            scheduleHeroIdleReset()
+            playOneShotHeroAnim(HeroAnimState.SKILL_1, 520L)
         } else {
             applyBattleDamage(
                 isBoss = step.isBoss,
@@ -320,8 +328,6 @@ class GameplayViewModel(
                         hp = res.newHp,
                         shieldChargeUsed = it.shieldChargeUsed || res.shieldConsumedCharge,
                         isGameOver = res.isDead,
-                        heroAnim = if (res.isDead) HeroAnimState.DEATH else HeroAnimState.IDLE,
-                        enemyAnim = EnemyAnimState.ATTACK,
                         heroHitTrigger = it.heroHitTrigger + 1,
                         screenShakeTrigger = it.screenShakeTrigger + 1,
                         floatingCombatText = FloatingCombatText(
@@ -333,6 +339,7 @@ class GameplayViewModel(
                         hapticTriggerCount = it.hapticTriggerCount + 1
                     )
                 }
+                triggerHurtAndEnemyAttack(res.isDead, step.enemyType)
             }
         }
     }
@@ -372,7 +379,6 @@ class GameplayViewModel(
                 it.copy(
                     chipsPassed = true,
                     chipsFeedback = "Benar! ${step.explanation}",
-                    heroAnim = HeroAnimState.SKILL_1,
                     enemyAnim = if (nextEnemyHp == 0) EnemyAnimState.DEATH else EnemyAnimState.IDLE,
                     enemyHp = nextEnemyHp,
                     enemyStatusLabel = if (nextEnemyHp == 0) "DEFEATED" else "EXPOSED",
@@ -386,7 +392,7 @@ class GameplayViewModel(
                     battleBanner = "Perisai ${step.enemyName} Retak! (+20 ESPRIT)"
                 )
             }
-            scheduleHeroIdleReset()
+            playOneShotHeroAnim(HeroAnimState.SKILL_1, 520L)
         } else {
             applyBattleDamage(
                 isBoss = step.isBoss,
@@ -398,8 +404,6 @@ class GameplayViewModel(
                         hp = res.newHp,
                         shieldChargeUsed = it.shieldChargeUsed || res.shieldConsumedCharge,
                         isGameOver = res.isDead,
-                        heroAnim = if (res.isDead) HeroAnimState.DEATH else HeroAnimState.IDLE,
-                        enemyAnim = EnemyAnimState.ATTACK,
                         heroHitTrigger = it.heroHitTrigger + 1,
                         screenShakeTrigger = it.screenShakeTrigger + 1,
                         floatingCombatText = FloatingCombatText(
@@ -411,6 +415,7 @@ class GameplayViewModel(
                         hapticTriggerCount = it.hapticTriggerCount + 1
                     )
                 }
+                triggerHurtAndEnemyAttack(res.isDead, step.enemyType)
             }
         }
     }
@@ -429,7 +434,6 @@ class GameplayViewModel(
                     selectedQuizOption = index,
                     quizPassed = true,
                     quizFeedback = "Benar! ${step.explanation}",
-                    heroAnim = HeroAnimState.SKILL_1,
                     enemyAnim = if (defeated) EnemyAnimState.DEATH else EnemyAnimState.IDLE,
                     enemyHp = nextEnemyHp,
                     enemyStatusLabel = if (defeated) "DEFEATED" else it.enemyStatusLabel,
@@ -446,7 +450,7 @@ class GameplayViewModel(
                     else "Serangan Logika Mengenai Target! (+15 ESPRIT)"
                 )
             }
-            scheduleHeroIdleReset()
+            playOneShotHeroAnim(HeroAnimState.SKILL_1, 520L)
         } else {
             applyBattleDamage(
                 isBoss = step.isBoss,
@@ -459,8 +463,6 @@ class GameplayViewModel(
                         hp = res.newHp,
                         shieldChargeUsed = it.shieldChargeUsed || res.shieldConsumedCharge,
                         isGameOver = res.isDead,
-                        heroAnim = if (res.isDead) HeroAnimState.DEATH else HeroAnimState.IDLE,
-                        enemyAnim = EnemyAnimState.ATTACK,
                         heroHitTrigger = it.heroHitTrigger + 1,
                         screenShakeTrigger = it.screenShakeTrigger + 1,
                         floatingCombatText = FloatingCombatText(
@@ -472,6 +474,7 @@ class GameplayViewModel(
                         hapticTriggerCount = it.hapticTriggerCount + 1
                     )
                 }
+                triggerHurtAndEnemyAttack(res.isDead, step.enemyType)
             }
         }
     }
@@ -532,7 +535,6 @@ class GameplayViewModel(
                         isEvaluating = false,
                         executionResult = result,
                         isShowingOutput = true,
-                        heroAnim = HeroAnimState.SKILL_2,
                         enemyAnim = if (step.enemyType != EnemyType.NONE && (defeated || state.enemyMaxHp == 0)) EnemyAnimState.DEATH else EnemyAnimState.IDLE,
                         enemyHp = nextEnemyHp,
                         enemyStatusLabel = if (defeated) "DEFEATED" else it.enemyStatusLabel,
@@ -556,6 +558,7 @@ class GameplayViewModel(
                         newlyUnlockedAchievements = it.newlyUnlockedAchievements + unlocked
                     )
                 }
+                playOneShotHeroAnim(HeroAnimState.SKILL_2, 560L)
             } else {
                 applyBattleDamage(
                     isBoss = step.isBoss,
@@ -569,8 +572,6 @@ class GameplayViewModel(
                             hp = dmgRes.newHp,
                             shieldChargeUsed = it.shieldChargeUsed || dmgRes.shieldConsumedCharge,
                             isGameOver = dmgRes.isDead,
-                            heroAnim = if (dmgRes.isDead) HeroAnimState.DEATH else HeroAnimState.IDLE,
-                            enemyAnim = if (step.enemyType != EnemyType.NONE) EnemyAnimState.ATTACK else EnemyAnimState.IDLE,
                             heroHitTrigger = it.heroHitTrigger + 1,
                             screenShakeTrigger = it.screenShakeTrigger + 1,
                             floatingCombatText = FloatingCombatText(
@@ -582,15 +583,43 @@ class GameplayViewModel(
                             hapticTriggerCount = it.hapticTriggerCount + 1
                         )
                     }
+                    triggerHurtAndEnemyAttack(dmgRes.isDead, step.enemyType)
                 }
             }
         }
     }
 
-    private fun scheduleHeroIdleReset() {
-        viewModelScope.launch {
-            delay(850)
-            _uiState.update { it.copy(heroAnim = HeroAnimState.IDLE) }
+    private fun playOneShotHeroAnim(anim: HeroAnimState, durationMs: Long) {
+        heroAnimJob?.cancel()
+        _uiState.update { it.copy(heroAnim = anim) }
+        heroAnimJob = viewModelScope.launch {
+            delay(durationMs)
+            _uiState.update { cur ->
+                if (cur.isGameOver || cur.heroAnim != anim) cur else cur.copy(heroAnim = HeroAnimState.IDLE)
+            }
+        }
+    }
+
+    private fun playOneShotEnemyAnim(anim: EnemyAnimState, durationMs: Long) {
+        enemyAnimJob?.cancel()
+        _uiState.update { it.copy(enemyAnim = anim) }
+        enemyAnimJob = viewModelScope.launch {
+            delay(durationMs)
+            _uiState.update { cur ->
+                if (cur.enemyAnim != anim) cur else cur.copy(enemyAnim = EnemyAnimState.IDLE)
+            }
+        }
+    }
+
+    private fun triggerHurtAndEnemyAttack(isDead: Boolean, enemyType: EnemyType) {
+        if (isDead) {
+            heroAnimJob?.cancel()
+            _uiState.update { it.copy(heroAnim = HeroAnimState.DEATH) }
+        } else {
+            playOneShotHeroAnim(HeroAnimState.HURT, 480L)
+        }
+        if (enemyType != EnemyType.NONE) {
+            playOneShotEnemyAnim(EnemyAnimState.ATTACK, 520L)
         }
     }
 
@@ -650,10 +679,23 @@ class GameplayViewModel(
 
     fun claimLootAndComplete() {
         val uid = activeUserId
-        val hpRemaining = _uiState.value.hp
+        val state = _uiState.value
+        if (state.isLootChestOpening || state.lootRewardModalItem != null || state.isCompleted) return
         viewModelScope.launch {
-            val dropped = if (uid != null) inventoryRepository.grantLootByHp(uid, hpRemaining) else null
-            _uiState.update { it.copy(lootRewardModalItem = dropped) }
+            _uiState.update {
+                it.copy(
+                    isLootChestOpening = true,
+                    lootBurstTrigger = it.lootBurstTrigger + 1
+                )
+            }
+            delay(460)
+            val dropped = if (uid != null) inventoryRepository.grantLootByHp(uid, state.hp) else null
+            _uiState.update {
+                it.copy(
+                    isLootChestOpening = false,
+                    lootRewardModalItem = dropped
+                )
+            }
             if (dropped == null) {
                 finalizeChapterCompletion()
             }
@@ -703,6 +745,8 @@ class GameplayViewModel(
     }
 
     fun retryChapter() {
+        heroAnimJob?.cancel()
+        enemyAnimJob?.cancel()
         _uiState.update {
             GameplayUiState(
                 hasLaptop = it.hasLaptop,

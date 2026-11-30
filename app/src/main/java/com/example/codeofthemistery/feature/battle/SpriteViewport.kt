@@ -16,6 +16,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,8 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,13 +44,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,7 +66,6 @@ import com.example.codeofthemistery.core.theme.CrimsonDanger
 import com.example.codeofthemistery.core.theme.CyanTerminal
 import com.example.codeofthemistery.core.theme.GoldAccent
 import com.example.codeofthemistery.core.theme.MonoFontFamily
-import com.example.codeofthemistery.core.theme.OnPrimaryDark
 import com.example.codeofthemistery.core.theme.PrimaryLavender
 import com.example.codeofthemistery.core.theme.SuccessGreen
 import com.example.codeofthemistery.core.theme.SurfaceElevated
@@ -92,10 +95,12 @@ fun SpriteViewport(
     heroHitTrigger: Int,
     enemyHitTrigger: Int,
     attackVfxTrigger: Int,
+    lootBurstTrigger: Int,
     screenShakeTrigger: Int,
     floatingCombatText: FloatingCombatText?,
     systemBubbleText: String?,
-    showClaimButton: Boolean,
+    showLootChest: Boolean,
+    isLootChestOpening: Boolean,
     isCompact: Boolean,
     onClaimClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -107,46 +112,136 @@ fun SpriteViewport(
 
     val heroFrames = remember(heroAnim) {
         when (heroAnim) {
-            HeroAnimState.IDLE -> listOf(R.drawable.hero_idle_1, R.drawable.hero_idle_2, R.drawable.hero_idle_3)
-            HeroAnimState.RUN -> listOf(R.drawable.hero_run_1, R.drawable.hero_run_2)
-            HeroAnimState.SKILL_1 -> listOf(R.drawable.hero_skill1_1, R.drawable.hero_skill1_2)
-            HeroAnimState.SKILL_2 -> listOf(R.drawable.hero_skill2_1, R.drawable.hero_skill2_2)
-            HeroAnimState.DEATH -> listOf(R.drawable.hero_death_1, R.drawable.hero_death_2)
+            HeroAnimState.IDLE -> listOf(
+                R.drawable.hero_idle_1,
+                R.drawable.hero_idle_2,
+                R.drawable.hero_idle_3,
+                R.drawable.hero_idle_4
+            )
+            HeroAnimState.RUN -> listOf(
+                R.drawable.hero_run_1,
+                R.drawable.hero_run_2,
+                R.drawable.hero_run_3,
+                R.drawable.hero_run_4
+            )
+            HeroAnimState.SKILL_1 -> listOf(
+                R.drawable.hero_skill1_1,
+                R.drawable.hero_skill1_2,
+                R.drawable.hero_skill1_3,
+                R.drawable.hero_skill1_4
+            )
+            HeroAnimState.SKILL_2 -> listOf(
+                R.drawable.hero_skill2_1,
+                R.drawable.hero_skill2_2,
+                R.drawable.hero_skill2_3,
+                R.drawable.hero_skill2_4
+            )
+            HeroAnimState.HURT -> listOf(
+                R.drawable.hero_hurt_1,
+                R.drawable.hero_hurt_2
+            )
+            HeroAnimState.DEATH -> listOf(
+                R.drawable.hero_death_1,
+                R.drawable.hero_death_2,
+                R.drawable.hero_death_3,
+                R.drawable.hero_death_4
+            )
         }
     }
 
     val enemyFrames = remember(enemyType, enemyAnim) {
         when (enemyType) {
             EnemyType.NONE -> emptyList()
-            EnemyType.SLIME -> if (enemyAnim == EnemyAnimState.DEATH) {
-                listOf(R.drawable.slime_death_1)
-            } else {
-                listOf(R.drawable.slime_idle_1, R.drawable.slime_idle_2)
+            EnemyType.SLIME -> when (enemyAnim) {
+                EnemyAnimState.DEATH -> listOf(R.drawable.slime_death_1)
+                EnemyAnimState.ATTACK -> listOf(R.drawable.slime_atk_1, R.drawable.slime_atk_2)
+                EnemyAnimState.IDLE -> listOf(R.drawable.slime_idle_1, R.drawable.slime_idle_2)
             }
             EnemyType.DRONE -> if (enemyAnim == EnemyAnimState.DEATH) {
                 listOf(R.drawable.drone_death_1, R.drawable.drone_death_2)
             } else {
                 listOf(R.drawable.drone_atk_1, R.drawable.drone_atk_2)
             }
-            EnemyType.GOLEM -> if (enemyAnim == EnemyAnimState.DEATH) {
-                listOf(R.drawable.golem_death_1)
-            } else {
-                listOf(R.drawable.golem_idle_1, R.drawable.golem_idle_2)
+            EnemyType.GOLEM -> when (enemyAnim) {
+                EnemyAnimState.DEATH -> listOf(
+                    R.drawable.golem_death_1,
+                    R.drawable.golem_death_2,
+                    R.drawable.golem_death_3,
+                    R.drawable.golem_death_4
+                )
+                EnemyAnimState.ATTACK -> listOf(
+                    R.drawable.golem_atk_1,
+                    R.drawable.golem_atk_2,
+                    R.drawable.golem_atk_3,
+                    R.drawable.golem_atk_4
+                )
+                EnemyAnimState.IDLE -> listOf(
+                    R.drawable.golem_idle_1,
+                    R.drawable.golem_idle_2,
+                    R.drawable.golem_idle_3,
+                    R.drawable.golem_idle_4
+                )
             }
-            EnemyType.VEX -> listOf(R.drawable.vex_idle_1)
+            EnemyType.VEX -> listOf(R.drawable.vex_idle_1, R.drawable.vex_idle_2)
         }
     }
 
-    var frameTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(heroAnim, enemyType, enemyAnim) {
-        frameTick = 0
+    val isHeroLooping = heroAnim == HeroAnimState.IDLE || heroAnim == HeroAnimState.RUN
+    val heroFrameDelayMs = when (heroAnim) {
+        HeroAnimState.RUN -> 95L
+        HeroAnimState.IDLE -> 130L
+        HeroAnimState.DEATH -> 135L
+        else -> 105L
+    }
+    var heroFrameIdx by remember(heroAnim) { mutableIntStateOf(0) }
+    LaunchedEffect(heroAnim, heroFrames.size) {
+        heroFrameIdx = 0
+        if (heroFrames.size <= 1) return@LaunchedEffect
         while (true) {
-            delay(180)
-            frameTick++
+            delay(heroFrameDelayMs)
+            if (isHeroLooping) {
+                heroFrameIdx = (heroFrameIdx + 1) % heroFrames.size
+            } else if (heroFrameIdx < heroFrames.lastIndex) {
+                heroFrameIdx++
+            } else {
+                break
+            }
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "aria_hover")
+    val isEnemyLooping = enemyAnim == EnemyAnimState.IDLE
+    val enemyFrameDelayMs = when {
+        enemyType == EnemyType.VEX -> 220L
+        enemyAnim == EnemyAnimState.ATTACK -> 110L
+        enemyAnim == EnemyAnimState.DEATH -> 135L
+        else -> 135L
+    }
+    var enemyFrameIdx by remember(enemyType, enemyAnim) { mutableIntStateOf(0) }
+    LaunchedEffect(enemyType, enemyAnim, enemyFrames.size) {
+        enemyFrameIdx = 0
+        if (enemyFrames.size <= 1) return@LaunchedEffect
+        while (true) {
+            delay(enemyFrameDelayMs)
+            if (isEnemyLooping) {
+                enemyFrameIdx = (enemyFrameIdx + 1) % enemyFrames.size
+            } else if (enemyFrameIdx < enemyFrames.lastIndex) {
+                enemyFrameIdx++
+            } else {
+                break
+            }
+        }
+    }
+
+    var ariaTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(showAriaCompanion) {
+        if (!showAriaCompanion) return@LaunchedEffect
+        while (true) {
+            delay(210L)
+            ariaTick++
+        }
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "stage_idle")
     val ariaHoverY by infiniteTransition.animateFloat(
         initialValue = -5f,
         targetValue = 5f,
@@ -156,11 +251,41 @@ fun SpriteViewport(
         ),
         label = "aria_y"
     )
+    val breathScaleY by infiniteTransition.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.018f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "breath_y"
+    )
+    val chestBounceY by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = -7f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(850, easing = LinearOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "chest_bounce"
+    )
+    val sparklePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "sparkle_phase"
+    )
 
     val heroOffsetX = remember { Animatable(0f) }
     val enemyOffsetX = remember { Animatable(0f) }
     val shakeOffsetX = remember { Animatable(0f) }
     val vfxProgress = remember { Animatable(0f) }
+    val lootBurstProgress = remember { Animatable(0f) }
+    val heroFlashAlpha = remember { Animatable(0f) }
+    val enemyFlashAlpha = remember { Animatable(0f) }
     val combatRiseY = remember { Animatable(0f) }
     val combatAlpha = remember { Animatable(0f) }
 
@@ -173,14 +298,18 @@ fun SpriteViewport(
 
     LaunchedEffect(heroHitTrigger) {
         if (heroHitTrigger > 0) {
+            heroFlashAlpha.snapTo(0.55f)
             heroOffsetX.animateTo(-26f, tween(90))
+            heroFlashAlpha.animateTo(0f, tween(180))
             heroOffsetX.animateTo(0f, spring(dampingRatio = 0.7f))
         }
     }
 
     LaunchedEffect(enemyHitTrigger) {
         if (enemyHitTrigger > 0) {
-            enemyOffsetX.animateTo(26f, tween(90))
+            enemyFlashAlpha.snapTo(0.65f)
+            enemyOffsetX.animateTo(24f, tween(90))
+            enemyFlashAlpha.animateTo(0f, tween(180))
             enemyOffsetX.animateTo(-8f, tween(70))
             enemyOffsetX.animateTo(0f, spring())
         }
@@ -202,6 +331,14 @@ fun SpriteViewport(
         }
     }
 
+    LaunchedEffect(lootBurstTrigger) {
+        if (lootBurstTrigger > 0) {
+            lootBurstProgress.snapTo(0.01f)
+            lootBurstProgress.animateTo(1f, tween(450, easing = LinearOutSlowInEasing))
+            lootBurstProgress.snapTo(0f)
+        }
+    }
+
     LaunchedEffect(floatingCombatText?.id) {
         if (floatingCombatText != null) {
             combatRiseY.snapTo(0f)
@@ -212,15 +349,15 @@ fun SpriteViewport(
     }
 
     val viewportHeight by animateDpAsState(
-        targetValue = if (isCompact) 136.dp else 210.dp,
+        targetValue = if (isCompact) 136.dp else 214.dp,
         animationSpec = tween(220),
         label = "viewport_h"
     )
-    val heroSize = if (isCompact) 88.dp else 120.dp
+    val heroSize = if (isCompact) 96.dp else 132.dp
     val enemySize = when {
-        isCompact -> 94.dp
+        isCompact -> 96.dp
         enemyType == EnemyType.SLIME -> 108.dp
-        else -> 130.dp
+        else -> 134.dp
     }
 
     Box(
@@ -261,7 +398,7 @@ fun SpriteViewport(
                     modifier = Modifier.offset { IntOffset(heroOffsetX.value.roundToInt(), 0) }
                 ) {
                     if (showAriaCompanion) {
-                        val ariaRes = if (frameTick % 2 == 0) R.drawable.aria_orb_1 else R.drawable.aria_orb_2
+                        val ariaRes = if (ariaTick % 2 == 0) R.drawable.aria_orb_1 else R.drawable.aria_orb_2
                         Image(
                             painter = painterResource(ariaRes),
                             contentDescription = "ARIA",
@@ -272,40 +409,61 @@ fun SpriteViewport(
                             contentScale = ContentScale.Fit
                         )
                     }
-                    val heroRes = heroFrames[frameTick % heroFrames.size]
-                    Image(
-                        painter = painterResource(heroRes),
-                        contentDescription = "Hero",
-                        modifier = Modifier.size(heroSize),
-                        contentScale = ContentScale.Fit
-                    )
+                    val heroRes = heroFrames[heroFrameIdx.coerceIn(heroFrames.indices)]
+                    Box(contentAlignment = Alignment.BottomCenter) {
+                        GroundShadow(width = heroSize * 0.6f)
+                        Image(
+                            painter = painterResource(heroRes),
+                            contentDescription = "Hero",
+                            modifier = Modifier
+                                .size(heroSize)
+                                .graphicsLayer {
+                                    if (heroAnim == HeroAnimState.IDLE) {
+                                        scaleY = breathScaleY
+                                        transformOrigin = TransformOrigin(0.5f, 1f)
+                                    }
+                                },
+                            contentScale = ContentScale.Fit,
+                            colorFilter = if (heroFlashAlpha.value > 0.02f) {
+                                ColorFilter.tint(CrimsonDanger.copy(alpha = heroFlashAlpha.value), BlendMode.SrcAtop)
+                            } else null
+                        )
+                    }
                 }
 
                 if (enemyFrames.isNotEmpty()) {
-                    val enemyRes = enemyFrames[frameTick % enemyFrames.size]
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    val enemyRes = enemyFrames[enemyFrameIdx.coerceIn(enemyFrames.indices)]
+                    Box(
+                        contentAlignment = Alignment.BottomCenter,
                         modifier = Modifier.offset { IntOffset(enemyOffsetX.value.roundToInt(), 0) }
                     ) {
-                        if (showClaimButton) {
-                            Button(
-                                onClick = onClaimClick,
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = GoldAccent,
-                                    contentColor = OnPrimaryDark
-                                )
-                            ) {
-                                Text("CLAIM >>", fontWeight = FontWeight.ExtraBold)
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                        }
+                        GroundShadow(width = enemySize * 0.66f)
                         Image(
                             painter = painterResource(enemyRes),
                             contentDescription = enemyType.name,
-                            modifier = Modifier.size(enemySize),
-                            contentScale = ContentScale.Fit
+                            modifier = Modifier
+                                .size(enemySize)
+                                .graphicsLayer {
+                                    if (enemyAnim == EnemyAnimState.IDLE) {
+                                        scaleY = breathScaleY
+                                        transformOrigin = TransformOrigin(0.5f, 1f)
+                                    }
+                                },
+                            contentScale = ContentScale.Fit,
+                            colorFilter = if (enemyFlashAlpha.value > 0.02f) {
+                                ColorFilter.tint(Color.White.copy(alpha = enemyFlashAlpha.value), BlendMode.SrcAtop)
+                            } else null
                         )
+
+                        if (showLootChest) {
+                            LootChestDropTarget(
+                                isOpening = isLootChestOpening,
+                                bounceOffsetY = chestBounceY,
+                                sparklePhase = sparklePhase,
+                                burstProgress = lootBurstProgress.value,
+                                onClick = onClaimClick
+                            )
+                        }
                     }
                 }
             }
@@ -349,7 +507,7 @@ fun SpriteViewport(
             }
         }
 
-        // Top HUD row: optional system alert bubble + Enemy HP bar (never overlaps on narrow widths)
+        // Top HUD row: optional system alert bubble + Enemy HP bar
         val hasEnemyHud = enemyMaxHp > 0 && enemyType != EnemyType.NONE && backgroundKey != BackgroundKey.STORY_ERROR
         if (hasEnemyHud || systemBubbleText != null) {
             Row(
@@ -424,6 +582,114 @@ fun SpriteViewport(
 }
 
 @Composable
+private fun GroundShadow(width: Dp) {
+    Canvas(
+        modifier = Modifier
+            .size(width = width, height = 10.dp)
+            .offset(y = (-2).dp)
+    ) {
+        drawOval(color = Color.Black.copy(alpha = 0.45f))
+    }
+}
+
+@Composable
+private fun LootChestDropTarget(
+    isOpening: Boolean,
+    bounceOffsetY: Float,
+    sparklePhase: Float,
+    burstProgress: Float,
+    onClick: () -> Unit
+) {
+    val labelAlpha = if (isOpening) 0f else (0.55f + 0.45f * sin(sparklePhase * 2f * PI.toFloat()))
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .padding(bottom = 8.dp)
+            .clickable(enabled = !isOpening, onClick = onClick)
+    ) {
+        if (!isOpening) {
+            Surface(
+                modifier = Modifier.alpha(labelAlpha),
+                shape = RoundedCornerShape(6.dp),
+                color = BackgroundPrimary.copy(alpha = 0.88f),
+                border = BorderStroke(1.dp, GoldAccent)
+            ) {
+                Text(
+                    text = "TAP CHEST",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = MonoFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 10.sp
+                    ),
+                    color = GoldAccent,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+        }
+
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(86.dp)
+                .offset { IntOffset(0, if (isOpening) 0 else bounceOffsetY.roundToInt()) }
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height * 0.56f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            GoldAccent.copy(alpha = if (isOpening) 0.55f else 0.34f),
+                            Color.Transparent
+                        ),
+                        center = center,
+                        radius = size.minDimension * 0.52f
+                    ),
+                    radius = size.minDimension * 0.52f,
+                    center = center
+                )
+
+                // Rising golden sparkles
+                for (i in 0 until 4) {
+                    val t = (sparklePhase + i * 0.25f) % 1f
+                    val sx = center.x + ((i - 1.5f) * 16f)
+                    val sy = center.y - t * 38f
+                    drawCircle(
+                        color = if (i % 2 == 0) GoldAccent.copy(alpha = 1f - t) else CyanTerminal.copy(alpha = 1f - t),
+                        radius = 3.2f,
+                        center = Offset(sx, sy)
+                    )
+                }
+
+                // Golden burst rays on open
+                if (burstProgress > 0f) {
+                    val alpha = (1f - burstProgress).coerceIn(0f, 1f)
+                    for (i in 0 until 10) {
+                        val angle = (i * 36.0) * PI / 180.0
+                        val r0 = 10f * burstProgress
+                        val r1 = 44f * burstProgress
+                        drawLine(
+                            color = if (i % 2 == 0) GoldAccent.copy(alpha = alpha) else CyanTerminal.copy(alpha = alpha),
+                            start = Offset(center.x + (cos(angle) * r0).toFloat(), center.y + (sin(angle) * r0).toFloat()),
+                            end = Offset(center.x + (cos(angle) * r1).toFloat(), center.y + (sin(angle) * r1).toFloat()),
+                            strokeWidth = 4f,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                }
+            }
+
+            Image(
+                painter = painterResource(if (isOpening) R.drawable.loot_chest_open else R.drawable.loot_chest_closed),
+                contentDescription = "Cyber Loot Chest",
+                modifier = Modifier.size(66.dp),
+                contentScale = ContentScale.Fit
+            )
+        }
+    }
+}
+
+@Composable
 private fun EnemyHpOverlayPill(
     name: String,
     hp: Int,
@@ -437,7 +703,7 @@ private fun EnemyHpOverlayPill(
         label = "enemy_hp"
     )
     Surface(
-        modifier = modifier.width(156.dp),
+        modifier = modifier.width(148.dp),
         shape = RoundedCornerShape(10.dp),
         color = BackgroundPrimary.copy(alpha = 0.86f),
         border = BorderStroke(1.dp, CrimsonDanger.copy(alpha = 0.65f))

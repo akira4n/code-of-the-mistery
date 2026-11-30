@@ -31,6 +31,7 @@ enum class HeroAnimState {
     RUN,
     SKILL_1,
     SKILL_2,
+    HURT,
     DEATH
 }
 

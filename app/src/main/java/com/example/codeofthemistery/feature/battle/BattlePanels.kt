@@ -964,6 +964,41 @@ private class PythonHighlightTransformation : VisualTransformation {
 }
 
 @Composable
+fun LootVictoryPanel(
+    message: String,
+    isOpening: Boolean,
+    onOpenChest: () -> Unit
+) {
+    CyberCard(borderColor = GoldAccent.copy(alpha = 0.7f)) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            PortraitAvatarFrame(portrait = PortraitKey.ARIA, sizeDp = 52)
+            Column(modifier = Modifier.weight(1f)) {
+                TerminalBadge(text = "VICTORY • LOOT DROP", color = GoldAccent)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextPrimary
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        NeonButton(
+            text = if (isOpening) "Membuka Peti..." else "Buka Peti Loot",
+            onClick = onOpenChest,
+            enabled = !isOpening,
+            containerColor = GoldAccent,
+            contentColor = OnPrimaryDark,
+            cornerRadius = 12.dp,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
 fun QuickItemBar(
     slots: List<OwnedItem?>,
     onItemClick: (OwnedItem) -> Unit

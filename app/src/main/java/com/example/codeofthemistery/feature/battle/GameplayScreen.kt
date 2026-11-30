@@ -126,10 +126,12 @@ fun GameplayScreen(
                     heroHitTrigger = state.heroHitTrigger,
                     enemyHitTrigger = state.enemyHitTrigger,
                     attackVfxTrigger = state.attackVfxTrigger,
+                    lootBurstTrigger = state.lootBurstTrigger,
                     screenShakeTrigger = state.screenShakeTrigger,
                     floatingCombatText = state.floatingCombatText,
                     systemBubbleText = (step as? SceneStep.NarrationStep)?.systemBubbleText,
-                    showClaimButton = step is SceneStep.LootClaimStep,
+                    showLootChest = step is SceneStep.LootClaimStep,
+                    isLootChestOpening = state.isLootChestOpening,
                     isCompact = isImeVisible,
                     onClaimClick = viewModel::claimLootAndComplete
                 )
@@ -229,15 +231,11 @@ fun GameplayScreen(
                         )
                     }
                     is SceneStep.LootClaimStep -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(SurfaceCard)
-                                .padding(16.dp)
-                        ) {
-                            Text(step.message, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
-                        }
+                        LootVictoryPanel(
+                            message = step.message,
+                            isOpening = state.isLootChestOpening,
+                            onOpenChest = viewModel::claimLootAndComplete
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))

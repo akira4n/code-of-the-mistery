@@ -581,7 +581,7 @@ object AppSeedData {
                 id = "c1_loot",
                 enemyName = "Stone Golem",
                 enemyMaxHp = 120,
-                message = "Stone Golem berhasil dilumpuhkan! Ketuk CLAIM >> di atas puing untuk mengambil Loot Box dari inti pertahanan.",
+                message = "Stone Golem berhasil dilumpuhkan! Ketuk peti Cyber Loot di arena — atau tekan tombol di bawah — untuk mengambil inti pertahanan.",
                 backgroundKey = BackgroundKey.DOKJA_STREET,
                 enemyType = EnemyType.GOLEM
             )
