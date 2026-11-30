@@ -3,6 +3,7 @@ package com.example.codeofthemistery
 import com.example.codeofthemistery.data.local.seed.AppSeedData
 import com.example.codeofthemistery.domain.evaluator.MiniPythonEvaluator
 import com.example.codeofthemistery.domain.model.AlignmentChoice
+import com.example.codeofthemistery.domain.model.HeroAnimState
 import com.example.codeofthemistery.domain.model.SceneStep
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,5 +61,7 @@ class Chapter1ScriptTest {
             .replaceFirst("____", "False")
             .replaceFirst("____", "150")
         assertTrue(evaluator.evaluate(solvedBoss, bossStep.validationRule).isRulePassed)
+
+        assertTrue(HeroAnimState.entries.contains(HeroAnimState.HURT))
     }
 }
