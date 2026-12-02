@@ -68,7 +68,7 @@ class AchievementRepositoryImpl(
                 SkillNode("skill_vars", "Syntax & Variables", "Variabel, String, Int, Float, Boolean", 1, skillStatusFor(1)),
                 SkillNode("skill_cond", "Conditional Logic", "Operator Perbandingan & if / elif / else", 2, skillStatusFor(2)),
                 SkillNode("skill_loop", "Loops & Functions", "Perulangan for/while & def fungsi", 3, skillStatusFor(3)),
-                SkillNode("skill_oop", "OOP & Data Structures", "List, Dictionary, Class & Object (Roadmap)", 4, skillStatusFor(4))
+                SkillNode("skill_oop", "Data Structures", "List, Indexing, .append() & Dictionary", 4, skillStatusFor(4))
             )
         }
 

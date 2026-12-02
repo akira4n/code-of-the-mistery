@@ -22,6 +22,7 @@ class MiniPythonEvaluator {
     private sealed interface Stmt {
         val line: Int
         data class Assign(override val line: Int, val name: String, val expr: String) : Stmt
+        data class SubscriptAssign(override val line: Int, val targetName: String, val keyExpr: String, val valueExpr: String) : Stmt
         data class AugAssign(override val line: Int, val name: String, val op: String, val expr: String) : Stmt
         data class ExprOnly(override val line: Int, val expr: String) : Stmt
         data class Return(override val line: Int, val expr: String?) : Stmt
@@ -308,12 +309,21 @@ class MiniPythonEvaluator {
         }
         val eqIdx = findAssignmentEquals(text)
         if (eqIdx >= 0) {
-            val name = text.substring(0, eqIdx).trim()
+            val lhs = text.substring(0, eqIdx).trim()
             val expr = text.substring(eqIdx + 1).trim()
-            if (!isValidIdentifier(name) || expr.isEmpty()) {
+            if (lhs.endsWith("]") && lhs.contains("[")) {
+                val openIdx = lhs.indexOf('[')
+                val target = lhs.substring(0, openIdx).trim()
+                val keyExpr = lhs.substring(openIdx + 1, lhs.length - 1).trim()
+                if (!isValidIdentifier(target) || keyExpr.isEmpty() || expr.isEmpty()) {
+                    throw EvalException("SyntaxError di baris ${line.line}: assignment indeks/kunci tidak valid.")
+                }
+                return Stmt.SubscriptAssign(line.line, target, keyExpr, expr)
+            }
+            if (!isValidIdentifier(lhs) || expr.isEmpty()) {
                 throw EvalException("SyntaxError di baris ${line.line}: isi nilai variabel setelah '='.")
             }
-            return Stmt.Assign(line.line, name, expr)
+            return Stmt.Assign(line.line, lhs, expr)
         }
         return Stmt.ExprOnly(line.line, text)
     }
@@ -330,6 +340,31 @@ class MiniPythonEvaluator {
             when (stmt) {
                 is Stmt.Assign -> {
                     scope[stmt.name] = evalExpr(stmt.expr, stmt.line, scope, functions, stdout, tick)
+                }
+                is Stmt.SubscriptAssign -> {
+                    if (!scope.containsKey(stmt.targetName)) {
+                        throw EvalException("NameError di baris ${stmt.line}: variabel '${stmt.targetName}' belum didefinisikan.")
+                    }
+                    val container = scope[stmt.targetName]
+                    val key = evalExpr(stmt.keyExpr, stmt.line, scope, functions, stdout, tick)
+                    val rhs = evalExpr(stmt.valueExpr, stmt.line, scope, functions, stdout, tick)
+                    when (container) {
+                        is MutableMap<*, *> -> {
+                            @Suppress("UNCHECKED_CAST")
+                            (container as MutableMap<Any?, Any?>)[key] = rhs
+                        }
+                        is MutableList<*> -> {
+                            val idx = (key as? Number)?.toInt()
+                                ?: throw EvalException("TypeError di baris ${stmt.line}: indeks list harus angka.")
+                            val realIdx = if (idx < 0) container.size + idx else idx
+                            if (realIdx !in container.indices) {
+                                throw EvalException("IndexError di baris ${stmt.line}: indeks list di luar batas.")
+                            }
+                            @Suppress("UNCHECKED_CAST")
+                            (container as MutableList<Any?>)[realIdx] = rhs
+                        }
+                        else -> throw EvalException("TypeError di baris ${stmt.line}: objek '${stmt.targetName}' tidak mendukung assignment indeks/kunci.")
+                    }
                 }
                 is Stmt.AugAssign -> {
                     val current = scope[stmt.name]
@@ -369,8 +404,11 @@ class MiniPythonEvaluator {
                 }
                 is Stmt.ForRange -> {
                     val iterable = evalExpr(stmt.iterableExpr, stmt.line, scope, functions, stdout, tick)
-                    val items = iterable as? List<*>
-                        ?: throw EvalException("TypeError di baris ${stmt.line}: objek tidak dapat diiterasi dalam 'for'.")
+                    val items: List<*> = when (iterable) {
+                        is List<*> -> iterable
+                        is Map<*, *> -> iterable.keys.toList()
+                        else -> throw EvalException("TypeError di baris ${stmt.line}: objek tidak dapat diiterasi dalam 'for'.")
+                    }
                     for (item in items) {
                         tick(stmt.line)
                         scope[stmt.varName] = item
@@ -407,7 +445,7 @@ class MiniPythonEvaluator {
         return value
     }
 
-    private enum class TokType { NUM, STR, ID, OP, LPAREN, RPAREN, LBRACK, RBRACK, COMMA }
+    private enum class TokType { NUM, STR, ID, OP, LPAREN, RPAREN, LBRACK, RBRACK, LBRACE, RBRACE, COLON, DOT, COMMA }
     private data class Tok(val type: TokType, val text: String)
 
     private fun tokenize(input: String, line: Int): List<Tok> {
@@ -462,6 +500,10 @@ class MiniPythonEvaluator {
                 ch == ')' -> { out += Tok(TokType.RPAREN, ")"); i++ }
                 ch == '[' -> { out += Tok(TokType.LBRACK, "["); i++ }
                 ch == ']' -> { out += Tok(TokType.RBRACK, "]"); i++ }
+                ch == '{' -> { out += Tok(TokType.LBRACE, "{"); i++ }
+                ch == '}' -> { out += Tok(TokType.RBRACE, "}"); i++ }
+                ch == ':' -> { out += Tok(TokType.COLON, ":"); i++ }
+                ch == '.' -> { out += Tok(TokType.DOT, "."); i++ }
                 ch == ',' -> { out += Tok(TokType.COMMA, ","); i++ }
                 else -> {
                     val two = if (i + 1 < input.length) input.substring(i, i + 2) else ""
@@ -535,8 +577,9 @@ class MiniPythonEvaluator {
                     "<=" -> compareValues(left, right, line) <= 0
                     "in" -> when (right) {
                         is List<*> -> right.any { valuesMatch(it, left) }
+                        is Map<*, *> -> right.keys.any { valuesMatch(it, left) }
                         is String -> left is String && right.contains(left)
-                        else -> throw EvalException("TypeError di baris $line: operator 'in' memerlukan list atau string.")
+                        else -> throw EvalException("TypeError di baris $line: operator 'in' memerlukan list, dictionary, atau string.")
                     }
                     else -> false
                 }
@@ -600,28 +643,78 @@ class MiniPythonEvaluator {
 
         private fun parsePostfix(): Any? {
             var value = parsePrimary()
-            while (!isAtEnd() && tokens[pos].type == TokType.LBRACK) {
-                pos++ // '['
-                val idxVal = parseOr()
-                if (isAtEnd() || tokens[pos].type != TokType.RBRACK) {
-                    throw EvalException("SyntaxError di baris $line: kurung siku ']' belum ditutup.")
-                }
-                pos++
-                val idx = (idxVal as? Number)?.toInt()
-                    ?: throw EvalException("TypeError di baris $line: indeks list harus angka.")
-                value = when (value) {
-                    is List<*> -> {
-                        val realIdx = if (idx < 0) value.size + idx else idx
-                        value.getOrElse(realIdx) { throw EvalException("IndexError di baris $line: indeks di luar batas.") }
+            while (!isAtEnd() && (tokens[pos].type == TokType.LBRACK || tokens[pos].type == TokType.DOT)) {
+                if (tokens[pos].type == TokType.LBRACK) {
+                    pos++ // '['
+                    val idxVal = parseOr()
+                    if (isAtEnd() || tokens[pos].type != TokType.RBRACK) {
+                        throw EvalException("SyntaxError di baris $line: kurung siku ']' belum ditutup.")
                     }
-                    is String -> {
-                        val realIdx = if (idx < 0) value.length + idx else idx
-                        value.getOrNull(realIdx)?.toString() ?: throw EvalException("IndexError di baris $line: indeks string di luar batas.")
+                    pos++
+                    value = when (value) {
+                        is Map<*, *> -> {
+                            val matchedEntry = value.entries.find { valuesMatch(it.key, idxVal) }
+                                ?: throw EvalException("KeyError di baris $line: kunci ${formatPyRepr(idxVal)} tidak ditemukan di dictionary.")
+                            matchedEntry.value
+                        }
+                        is List<*> -> {
+                            val idx = (idxVal as? Number)?.toInt()
+                                ?: throw EvalException("TypeError di baris $line: indeks list harus angka.")
+                            val realIdx = if (idx < 0) value.size + idx else idx
+                            value.getOrElse(realIdx) { throw EvalException("IndexError di baris $line: indeks di luar batas.") }
+                        }
+                        is String -> {
+                            val idx = (idxVal as? Number)?.toInt()
+                                ?: throw EvalException("TypeError di baris $line: indeks string harus angka.")
+                            val realIdx = if (idx < 0) value.length + idx else idx
+                            value.getOrNull(realIdx)?.toString() ?: throw EvalException("IndexError di baris $line: indeks string di luar batas.")
+                        }
+                        else -> throw EvalException("TypeError di baris $line: objek tidak mendukung indexing.")
                     }
-                    else -> throw EvalException("TypeError di baris $line: objek tidak mendukung indexing.")
+                } else {
+                    pos++ // '.'
+                    if (isAtEnd() || tokens[pos].type != TokType.ID) {
+                        throw EvalException("SyntaxError di baris $line: nama method diharapkan setelah '.'.")
+                    }
+                    val methodName = tokens[pos++].text
+                    if (isAtEnd() || tokens[pos].type != TokType.LPAREN) {
+                        throw EvalException("SyntaxError di baris $line: tanda kurung '(' diharapkan setelah '.$methodName'.")
+                    }
+                    pos++ // '('
+                    val args = mutableListOf<Any?>()
+                    if (!isAtEnd() && tokens[pos].type != TokType.RPAREN) {
+                        args += parseOr()
+                        while (!isAtEnd() && tokens[pos].type == TokType.COMMA) {
+                            pos++
+                            args += parseOr()
+                        }
+                    }
+                    if (isAtEnd() || tokens[pos].type != TokType.RPAREN) {
+                        throw EvalException("SyntaxError di baris $line: tanda kurung ')' pada method '.$methodName' belum ditutup.")
+                    }
+                    pos++
+                    value = invokeMethod(value, methodName, args)
                 }
             }
             return value
+        }
+
+        private fun invokeMethod(target: Any?, methodName: String, args: List<Any?>): Any? = when {
+            target is MutableList<*> && methodName == "append" -> {
+                if (args.size != 1) throw EvalException("TypeError di baris $line: append() butuh tepat 1 argumen.")
+                @Suppress("UNCHECKED_CAST")
+                (target as MutableList<Any?>).add(args[0])
+                null
+            }
+            target is Map<*, *> && methodName == "keys" -> {
+                if (args.isNotEmpty()) throw EvalException("TypeError di baris $line: keys() tidak menerima argumen.")
+                target.keys.toList()
+            }
+            target is Map<*, *> && methodName == "values" -> {
+                if (args.isNotEmpty()) throw EvalException("TypeError di baris $line: values() tidak menerima argumen.")
+                target.values.toList()
+            }
+            else -> throw EvalException("AttributeError di baris $line: method '.$methodName()' tidak didukung pada objek ini.")
         }
 
         private fun parsePrimary(): Any? {
@@ -653,6 +746,31 @@ class MiniPythonEvaluator {
                     }
                     pos++
                     list
+                }
+                TokType.LBRACE -> {
+                    val map = linkedMapOf<Any?, Any?>()
+                    if (!isAtEnd() && tokens[pos].type != TokType.RBRACE) {
+                        while (true) {
+                            val k = parseOr()
+                            if (isAtEnd() || tokens[pos].type != TokType.COLON) {
+                                throw EvalException("SyntaxError di baris $line: gunakan ':' antara kunci dan nilai dictionary.")
+                            }
+                            pos++ // ':'
+                            val v = parseOr()
+                            map[k] = v
+                            if (!isAtEnd() && tokens[pos].type == TokType.COMMA) {
+                                pos++
+                                if (!isAtEnd() && tokens[pos].type == TokType.RBRACE) break
+                            } else {
+                                break
+                            }
+                        }
+                    }
+                    if (isAtEnd() || tokens[pos].type != TokType.RBRACE) {
+                        throw EvalException("SyntaxError di baris $line: kurung kurawal '}' belum ditutup.")
+                    }
+                    pos++
+                    map
                 }
                 TokType.ID -> when (tok.text) {
                     "True" -> true
@@ -697,6 +815,7 @@ class MiniPythonEvaluator {
                     when (target) {
                         is String -> target.length
                         is List<*> -> target.size
+                        is Map<*, *> -> target.size
                         else -> throw EvalException("TypeError di baris $line: objek tidak punya len().")
                     }
                 }
@@ -796,6 +915,7 @@ class MiniPythonEvaluator {
         is Number -> v.toDouble() != 0.0
         is String -> v.isNotEmpty()
         is List<*> -> v.isNotEmpty()
+        is Map<*, *> -> v.isNotEmpty()
         else -> true
     }
 
@@ -803,8 +923,14 @@ class MiniPythonEvaluator {
         null -> "None"
         true -> "True"
         false -> "False"
-        is List<*> -> v.joinToString(", ", "[", "]") { formatPy(it) }
+        is List<*> -> v.joinToString(", ", "[", "]") { formatPyRepr(it) }
+        is Map<*, *> -> v.entries.joinToString(", ", "{", "}") { (k, vl) -> "${formatPyRepr(k)}: ${formatPyRepr(vl)}" }
         else -> v.toString()
+    }
+
+    private fun formatPyRepr(v: Any?): String = when (v) {
+        is String -> "\"$v\""
+        else -> formatPy(v)
     }
 
     private fun isValidIdentifier(name: String): Boolean {
@@ -823,8 +949,8 @@ class MiniPythonEvaluator {
             else if (ch == '"' && !inSingle) inDouble = !inDouble
             else if (!inSingle && !inDouble) {
                 when (ch) {
-                    '(', '[' -> parenDepth++
-                    ')', ']' -> parenDepth--
+                    '(', '[', '{' -> parenDepth++
+                    ')', ']', '}' -> parenDepth--
                     '=' -> if (parenDepth == 0) {
                         val prev = text.getOrNull(i - 1)
                         val next = text.getOrNull(i + 1)
@@ -841,11 +967,18 @@ class MiniPythonEvaluator {
     private fun findTopLevelToken(text: String, token: String): Int {
         var inSingle = false
         var inDouble = false
+        var depth = 0
         for (i in 0..(text.length - token.length)) {
             val ch = text[i]
             if (ch == '\'' && !inDouble) inSingle = !inSingle
             else if (ch == '"' && !inSingle) inDouble = !inDouble
-            else if (!inSingle && !inDouble && text.startsWith(token, i)) return i
+            else if (!inSingle && !inDouble) {
+                when (ch) {
+                    '(', '[', '{' -> depth++
+                    ')', ']', '}' -> depth--
+                }
+                if (depth == 0 && text.startsWith(token, i)) return i
+            }
         }
         return -1
     }

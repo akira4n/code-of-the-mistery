@@ -731,7 +731,7 @@ fun PythonCodeEditorPanel(
                         HorizontalDivider(color = BorderMuted.copy(alpha = 0.5f))
                     }
 
-                    val quickTokens = listOf("=", ":", "\"\"", "()", "<", ">", "    ")
+                    val quickTokens = listOf("=", ":", "\"\"", "[]", "{}", "()", "<", ">", "    ")
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
