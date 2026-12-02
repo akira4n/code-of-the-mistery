@@ -173,4 +173,38 @@ class MiniPythonEvaluatorTest {
         assertTrue(evaluator.evaluate(overdriveCode, rule).isRulePassed)
         assertFalse(evaluator.evaluate(wrongPowerCode, rule).isRulePassed)
     }
+
+    @Test
+    fun `chapter 4 dictionary literal lookup mutation len in and list append work correctly`() {
+        val code = """
+            items = ["Key", "Shield"]
+            items.append("Potion")
+            vault = {"sector": 4, "locked": True}
+            vault["locked"] = False
+            has_sector = "sector" in vault
+            count_items = len(items)
+            count_vault = len(vault)
+            print(vault["sector"], vault["locked"], items[-1])
+        """.trimIndent()
+
+        val result = evaluator.evaluate(code)
+        assertTrue(result.isSuccess)
+        assertEquals(0, result.exitCode)
+        assertEquals(true, result.variables["has_sector"])
+        assertEquals(3, result.variables["count_items"])
+        assertEquals(2, result.variables["count_vault"])
+        assertEquals(listOf("4 False Potion"), result.stdoutLines)
+    }
+
+    @Test
+    fun `dictionary missing key returns educational KeyError`() {
+        val code = """
+            meta = {"weak": 2}
+            x = meta["missing"]
+        """.trimIndent()
+
+        val result = evaluator.evaluate(code)
+        assertFalse(result.isSuccess)
+        assertTrue(result.errorMessage?.contains("KeyError") == true)
+    }
 }
