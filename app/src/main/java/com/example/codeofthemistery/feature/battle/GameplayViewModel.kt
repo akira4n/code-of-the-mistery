@@ -198,7 +198,7 @@ class GameplayViewModel(
                 step is SceneStep.LootClaimStep -> "DEFEATED"
                 nextMaxHp <= 0 -> null
                 isSameEnemy -> state.enemyStatusLabel
-                step.enemyType == EnemyType.GOLEM -> if (state.bossWeakened) "WEAKENED" else "SHIELDED"
+                isBossStep(step, nextMaxHp) -> if (state.bossWeakened) "WEAKENED" else "SHIELDED"
                 else -> null
             }
 
@@ -240,9 +240,18 @@ class GameplayViewModel(
         }
     }
 
+    private fun isBossStep(step: SceneStep, enemyMaxHp: Int): Boolean = when (step) {
+        is SceneStep.BugHuntStep -> step.isBoss
+        is SceneStep.CodeChipsStep -> step.isBoss
+        is SceneStep.QuizBattleStep -> step.isBoss
+        is SceneStep.CodeBattleStep -> step.isBoss
+        is SceneStep.NarrationStep -> step.enemyType == EnemyType.GOLEM || (step.enemyType == EnemyType.DRONE && enemyMaxHp >= 150)
+        else -> false
+    }
+
     private fun resolveEnemyMeta(step: SceneStep): Pair<Int, String?> = when (step) {
         is SceneStep.NarrationStep -> step.enemyMaxHp to step.enemyName
-        is SceneStep.BranchChoiceStep -> 0 to "Vex (\"Null\")"
+        is SceneStep.BranchChoiceStep -> 0 to (if (step.enemyType == EnemyType.VEX) "Vex (\"Null\")" else step.speaker)
         is SceneStep.BugHuntStep -> step.enemyMaxHp to step.enemyName
         is SceneStep.CodeChipsStep -> step.enemyMaxHp to step.enemyName
         is SceneStep.QuizBattleStep -> step.enemyMaxHp to step.enemyName
@@ -270,10 +279,20 @@ class GameplayViewModel(
         if (state.branchSelectedOption != null || state.isGameOver) return
 
         val uid = activeUserId
-        if (uid != null && option.unlockClue != null) {
+        if (uid != null && (option.unlockClue != null || option.bonusItemId != null)) {
             viewModelScope.launch {
-                achievementRepository.recordClue(uid, option.unlockClue)
+                option.unlockClue?.let { achievementRepository.recordClue(uid, it) }
+                option.bonusItemId?.let { itemId ->
+                    inventoryRepository.grantItem(uid, itemId, option.bonusItemQuantity)
+                }
             }
+        }
+
+        val bonusText = when {
+            option.bonusForce > 0 -> FloatingCombatText(++combatTextSeq, "+${option.bonusForce} FORCE", isPositive = true)
+            option.bonusItemId == "item_syntax_potion" -> FloatingCombatText(++combatTextSeq, "+${option.bonusItemQuantity} POTION", isPositive = true)
+            option.bonusItemId != null -> FloatingCombatText(++combatTextSeq, "+${option.bonusItemQuantity} ITEM", isPositive = true)
+            else -> null
         }
 
         _uiState.update {
@@ -285,9 +304,7 @@ class GameplayViewModel(
                 forcePoints = it.forcePoints + option.bonusForce,
                 clueSavedToast = option.unlockClue?.let { clue -> "Secret Clue Tersimpan: ${clue.title}" },
                 battleBanner = option.consequenceBadge,
-                floatingCombatText = if (option.bonusForce > 0) {
-                    FloatingCombatText(++combatTextSeq, "+${option.bonusForce} FORCE", isPositive = true)
-                } else null
+                floatingCombatText = bonusText
             )
         }
     }
@@ -524,7 +541,9 @@ class GameplayViewModel(
                     achievementRepository.evaluateEvent(uid, GameEvent.CodeChallengePassed)
                 } else emptyList()
 
-                val isOverdriveFinish = result.variables["total_power"] == 150 && state.bossWeakened
+                val overdriveKey = step.overdriveVarName ?: "total_power"
+                val overdriveVal = step.overdriveVarValue ?: 150
+                val isOverdriveFinish = state.bossWeakened && step.isBoss && result.variables[overdriveKey] == overdriveVal
                 val bonusForce = if (isOverdriveFinish) 35 else 25
                 val dealt = if (state.enemyMaxHp > 0) step.damageToEnemy else 0
                 val nextEnemyHp = if (state.enemyMaxHp > 0) max(0, state.enemyHp - dealt) else state.enemyHp
@@ -553,7 +572,7 @@ class GameplayViewModel(
                         },
                         forcePoints = it.forcePoints + bonusForce,
                         questionsAnswered = it.questionsAnswered + 1,
-                        battleBanner = if (isOverdriveFinish) "OVERDRIVE 150! Exit Code 0 (+$bonusForce FORCE)"
+                        battleBanner = if (isOverdriveFinish) "OVERDRIVE $overdriveVal! Exit Code 0 (+$bonusForce FORCE)"
                         else "Kode Valid! Exit Code 0 (+$bonusForce FORCE)",
                         newlyUnlockedAchievements = it.newlyUnlockedAchievements + unlocked
                     )

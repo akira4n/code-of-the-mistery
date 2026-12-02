@@ -271,7 +271,7 @@ object AppSeedData {
 
     fun getChapterScript(chapterId: Int): ChapterScript = when (chapterId) {
         1 -> chapter1Script
-        2 -> chapter2Script
+        2 -> Chapter2Script.script
         3 -> chapter3Script
         else -> chapter1Script
     }
@@ -584,80 +584,6 @@ object AppSeedData {
                 message = "Stone Golem berhasil dilumpuhkan! Ketuk peti Cyber Loot di arena — atau tekan tombol di bawah — untuk mengambil inti pertahanan.",
                 backgroundKey = BackgroundKey.DOKJA_STREET,
                 enemyType = EnemyType.GOLEM
-            )
-        )
-    )
-
-    private val chapter2Script = ChapterScript(
-        chapterId = 2,
-        title = "Chapter 2",
-        subtitle = "Branching Protocol, Break the Firewall",
-        rewardXp = 650,
-        rewardPoints = 800,
-        steps = listOf(
-            SceneStep.NarrationStep(
-                id = "c2_s1",
-                speaker = "SYSTEM",
-                text = "Memasuki Sektor Stasiun Bawah Tanah. Rogue Drone berpatroli memindai setiap sinyal dengan logika percabangan.",
-                backgroundKey = BackgroundKey.DOKJA_STREET,
-                heroAnim = HeroAnimState.RUN,
-                enemyType = EnemyType.DRONE,
-                enemyAnim = EnemyAnimState.ATTACK,
-                unlockClue = ClueDefinition(
-                    id = "clue_ch2_if",
-                    chapterId = 2,
-                    title = "Percabangan if / elif / else",
-                    content = "Gunakan `if kondisi:`, `elif kondisi_lain:`, dan `else:` dengan indentasi 4 spasi.\nOperator logika: `and`, `or`, `not`."
-                )
-            ),
-            SceneStep.QuizBattleStep(
-                id = "c2_q1",
-                prompt = "Manakah ekspresi Python yang bernilai `True` jika `level` = 3 dan `has_key` = True?",
-                options = listOf(
-                    "level > 5 and has_key",
-                    "level >= 3 and has_key",
-                    "level == 2 or not has_key",
-                    "level < 3"
-                ),
-                correctIndex = 1,
-                explanation = "Karena `level >= 3` (True) dan `has_key` (True), maka `True and True` menghasilkan `True`.",
-                backgroundKey = BackgroundKey.DOKJA_STREET,
-                enemyType = EnemyType.DRONE,
-                isBoss = false
-            ),
-            SceneStep.CodeBattleStep(
-                id = "c2_c1",
-                title = "Overload Rogue Drone",
-                lessonSummary = "Tentukan `mode` dan `damage` berdasarkan jarak `distance = 12` menggunakan `if / elif / else`.",
-                starterCode = """
-                    distance = 12
-                    mode = "WAIT"
-                    damage = 0
-
-                    if distance <= 15:
-                        mode = "STRIKE"
-                        damage = 80
-                    else:
-                        mode = "SCAN"
-                        damage = 20
-
-                    print(mode, damage)
-                """.trimIndent(),
-                hintText = "Saat `distance <= 15`, pastikan `mode = \"STRIKE\"` dan `damage = 80`.",
-                validationRule = CodeValidationRule(
-                    requiredKeywords = listOf("if", "else"),
-                    expectedVars = mapOf("mode" to "STRIKE", "damage" to 80),
-                    expectedStdoutContains = listOf("STRIKE", "80")
-                ),
-                backgroundKey = BackgroundKey.DOKJA_STREET,
-                enemyType = EnemyType.DRONE,
-                isBoss = false
-            ),
-            SceneStep.LootClaimStep(
-                id = "c2_loot",
-                message = "Rogue Drone hancur berkeping-keping! Klaim jarahan energi dari inti drone.",
-                backgroundKey = BackgroundKey.DOKJA_STREET,
-                enemyType = EnemyType.DRONE
             )
         )
     )
