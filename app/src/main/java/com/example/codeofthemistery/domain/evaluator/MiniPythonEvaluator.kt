@@ -35,6 +35,7 @@ class MiniPythonEvaluator {
         data class Assign(override val line: Int, val name: String, val expr: String) : Stmt
         data class AttrAssign(override val line: Int, val targetExpr: String, val attrName: String, val expr: String) : Stmt
         data class AugAssign(override val line: Int, val name: String, val op: String, val expr: String) : Stmt
+        data class AttrAugAssign(override val line: Int, val targetExpr: String, val attrName: String, val op: String, val expr: String) : Stmt
         data class ExprOnly(override val line: Int, val expr: String) : Stmt
         data class Return(override val line: Int, val expr: String?) : Stmt
         data class IfBranch(val condition: String?, val body: List<Stmt>)
@@ -331,12 +332,24 @@ class MiniPythonEvaluator {
         for (op in listOf("+=", "-=", "*=", "/=")) {
             val idx = findTopLevelToken(text, op)
             if (idx > 0) {
-                val name = text.substring(0, idx).trim()
+                val lhs = text.substring(0, idx).trim()
                 val expr = text.substring(idx + op.length).trim()
-                if (!isValidIdentifier(name) || expr.isEmpty()) {
+                if (expr.isEmpty()) {
                     throw EvalException("SyntaxError di baris ${line.line}: assignment tidak valid.")
                 }
-                return Stmt.AugAssign(line.line, name, op, expr)
+                val dotIdx = lhs.lastIndexOf('.')
+                if (dotIdx > 0) {
+                    val targetExpr = lhs.substring(0, dotIdx).trim()
+                    val attrName = lhs.substring(dotIdx + 1).trim()
+                    if (targetExpr.isEmpty() || !isValidIdentifier(attrName)) {
+                        throw EvalException("SyntaxError di baris ${line.line}: assignment atribut '$lhs' tidak valid.")
+                    }
+                    return Stmt.AttrAugAssign(line.line, targetExpr, attrName, op, expr)
+                }
+                if (!isValidIdentifier(lhs)) {
+                    throw EvalException("SyntaxError di baris ${line.line}: assignment tidak valid.")
+                }
+                return Stmt.AugAssign(line.line, lhs, op, expr)
             }
         }
         val eqIdx = findAssignmentEquals(text)
@@ -387,17 +400,18 @@ class MiniPythonEvaluator {
                     val current = scope[stmt.name]
                         ?: throw EvalException("NameError di baris ${stmt.line}: variabel '${stmt.name}' belum didefinisikan.")
                     val rhs = evalExpr(stmt.expr, stmt.line, scope, functions, classes, stdout, tick)
-                    scope[stmt.name] = when (stmt.op) {
-                        "+=" -> applyPlus(current, rhs, stmt.line)
-                        "-=" -> applyNumericOp(current, rhs, stmt.line) { a, b -> a - b }
-                        "*=" -> applyNumericOp(current, rhs, stmt.line) { a, b -> a * b }
-                        "/=" -> {
-                            val d = toDouble(rhs, stmt.line)
-                            if (d == 0.0) throw EvalException("ZeroDivisionError di baris ${stmt.line}: pembagian dengan nol.")
-                            toDouble(current, stmt.line) / d
-                        }
-                        else -> current
+                    scope[stmt.name] = applyAugOp(current, stmt.op, rhs, stmt.line)
+                }
+                is Stmt.AttrAugAssign -> {
+                    val target = evalExpr(stmt.targetExpr, stmt.line, scope, functions, classes, stdout, tick)
+                    val instance = target as? PyInstance
+                        ?: throw EvalException("AttributeError di baris ${stmt.line}: hanya objek class yang dapat diberi atribut '.${stmt.attrName}'.")
+                    if (!instance.fields.containsKey(stmt.attrName)) {
+                        throw EvalException("AttributeError di baris ${stmt.line}: '${instance.pyClass.name}' tidak memiliki atribut '${stmt.attrName}'.")
                     }
+                    val current = instance.fields[stmt.attrName]
+                    val rhs = evalExpr(stmt.expr, stmt.line, scope, functions, classes, stdout, tick)
+                    instance.fields[stmt.attrName] = applyAugOp(current, stmt.op, rhs, stmt.line)
                 }
                 is Stmt.ExprOnly -> {
                     evalExpr(stmt.expr, stmt.line, scope, functions, classes, stdout, tick)
@@ -896,6 +910,18 @@ class MiniPythonEvaluator {
         }
     }
 
+    private fun applyAugOp(current: Any?, op: String, rhs: Any?, line: Int): Any = when (op) {
+        "+=" -> applyPlus(current, rhs, line)
+        "-=" -> applyNumericOp(current, rhs, line) { a, b -> a - b }
+        "*=" -> applyNumericOp(current, rhs, line) { a, b -> a * b }
+        "/=" -> {
+            val d = toDouble(rhs, line)
+            if (d == 0.0) throw EvalException("ZeroDivisionError di baris $line: pembagian dengan nol.")
+            toDouble(current, line) / d
+        }
+        else -> current ?: 0
+    }
+
     private fun applyPlus(left: Any?, right: Any?, line: Int): Any {
         return when {
             left is String && right is String -> left + right
@@ -906,7 +932,7 @@ class MiniPythonEvaluator {
     }
 
     private fun applyNumericOp(left: Any?, right: Any?, line: Int, op: (Double, Double) -> Double): Any {
-        if (left !is Number || right !is Number || left is Boolean || right is Boolean) {
+        if (left !is Number || right !is Number) {
             throw EvalException("TypeError di baris $line: operasi aritmatika memerlukan angka.")
         }
         val res = op(left.toDouble(), right.toDouble())

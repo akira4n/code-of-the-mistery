@@ -92,6 +92,38 @@ class Chapter6And7ScriptTest {
         assertEquals(listOf("70 100"), res.stdoutLines)
     }
 
+    @Test
+    fun `evaluator supports attribute augmented assignment and rejects missing self`() {
+        val augCode = """
+            class Counter:
+                def __init__(self, start):
+                    self.value = start
+                def add(self, delta):
+                    self.value += delta
+                    return self.value
+
+            c = Counter(10)
+            c.add(5)
+            c.value *= 2
+            final_val = c.value
+        """.trimIndent()
+        val augRes = evaluator.evaluate(augCode)
+        assertTrue(augRes.errorMessage ?: "ok", augRes.isSuccess)
+        assertEquals(30, augRes.variables["final_val"])
+
+        val missingSelfCode = """
+            class Sentinel:
+                def roar():
+                    print("ROAR")
+
+            s = Sentinel()
+            s.roar()
+        """.trimIndent()
+        val errRes = evaluator.evaluate(missingSelfCode)
+        assertFalse(errRes.isSuccess)
+        assertTrue(errRes.errorMessage?.contains("TypeError") == true)
+    }
+
     private fun assertValidFiveActScript(chapterId: Int) {
         val script = AppSeedData.getChapterScript(chapterId)
         assertEquals(chapterId, script.chapterId)
