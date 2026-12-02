@@ -19,9 +19,21 @@ class MiniPythonEvaluator {
 
     private data class SourceLine(val line: Int, val indent: Int, val content: String)
 
+    private data class PyClass(
+        val name: String,
+        val baseName: String?,
+        val methods: Map<String, Stmt.DefFunc>
+    )
+
+    private data class PyInstance(
+        val pyClass: PyClass,
+        val fields: MutableMap<String, Any?> = mutableMapOf()
+    )
+
     private sealed interface Stmt {
         val line: Int
         data class Assign(override val line: Int, val name: String, val expr: String) : Stmt
+        data class AttrAssign(override val line: Int, val targetExpr: String, val attrName: String, val expr: String) : Stmt
         data class AugAssign(override val line: Int, val name: String, val op: String, val expr: String) : Stmt
         data class ExprOnly(override val line: Int, val expr: String) : Stmt
         data class Return(override val line: Int, val expr: String?) : Stmt
@@ -30,12 +42,14 @@ class MiniPythonEvaluator {
         data class ForRange(override val line: Int, val varName: String, val iterableExpr: String, val body: List<Stmt>) : Stmt
         data class WhileLoop(override val line: Int, val condition: String, val body: List<Stmt>) : Stmt
         data class DefFunc(override val line: Int, val name: String, val params: List<String>, val body: List<Stmt>) : Stmt
+        data class ClassDef(override val line: Int, val name: String, val baseName: String?, val methods: List<Stmt.DefFunc>) : Stmt
     }
 
     fun evaluate(code: String, rule: CodeValidationRule? = null): ExecutionResult {
         val stdout = mutableListOf<String>()
         val globalScope = mutableMapOf<String, Any?>()
         val functions = mutableMapOf<String, Stmt.DefFunc>()
+        val classes = mutableMapOf<String, PyClass>()
         var stepCount = 0
 
         fun tick(line: Int) {
@@ -51,7 +65,7 @@ class MiniPythonEvaluator {
                 throw EvalException("SyntaxError: Masih ada slot '____' yang belum diisi! Ketuk Code Chips atau ketik nilainya.")
             }
             val (stmts, _) = parseBlock(lines, 0, baseIndent = 0)
-            executeBlock(stmts, globalScope, functions, stdout, ::tick)
+            executeBlock(stmts, globalScope, functions, classes, stdout, ::tick)
 
             val ruleError = if (rule != null) validateRule(code, globalScope, stdout, rule) else null
             if (ruleError != null) {
@@ -235,6 +249,25 @@ class MiniPythonEvaluator {
                     stmts += Stmt.DefFunc(cur.line, fnName, params, body)
                     i = nextIdx
                 }
+                text.startsWith("class ") -> {
+                    if (!text.endsWith(":")) throw EvalException("SyntaxError di baris ${cur.line}: tambahkan ':' di akhir definisi 'class'.")
+                    val sig = text.removePrefix("class ").removeSuffix(":").trim()
+                    val openIdx = sig.indexOf('(')
+                    val closeIdx = sig.lastIndexOf(')')
+                    val (className, baseName) = if (openIdx >= 0) {
+                        if (closeIdx < openIdx) throw EvalException("SyntaxError di baris ${cur.line}: format 'class Nama(Induk):' tidak valid.")
+                        sig.substring(0, openIdx).trim() to sig.substring(openIdx + 1, closeIdx).trim().ifEmpty { null }
+                    } else {
+                        sig to null
+                    }
+                    if (!isValidIdentifier(className)) {
+                        throw EvalException("SyntaxError di baris ${cur.line}: nama class '$className' tidak valid.")
+                    }
+                    val (body, nextIdx) = parseIndentedChildBlock(lines, i + 1, baseIndent, cur.line)
+                    val methods = body.filterIsInstance<Stmt.DefFunc>()
+                    stmts += Stmt.ClassDef(cur.line, className, baseName, methods)
+                    i = nextIdx
+                }
                 text == "return" || text.startsWith("return ") -> {
                     val expr = text.removePrefix("return").trim().ifEmpty { null }
                     stmts += Stmt.Return(cur.line, expr)
@@ -308,12 +341,24 @@ class MiniPythonEvaluator {
         }
         val eqIdx = findAssignmentEquals(text)
         if (eqIdx >= 0) {
-            val name = text.substring(0, eqIdx).trim()
+            val lhs = text.substring(0, eqIdx).trim()
             val expr = text.substring(eqIdx + 1).trim()
-            if (!isValidIdentifier(name) || expr.isEmpty()) {
+            if (expr.isEmpty()) {
                 throw EvalException("SyntaxError di baris ${line.line}: isi nilai variabel setelah '='.")
             }
-            return Stmt.Assign(line.line, name, expr)
+            val dotIdx = lhs.lastIndexOf('.')
+            if (dotIdx > 0) {
+                val targetExpr = lhs.substring(0, dotIdx).trim()
+                val attrName = lhs.substring(dotIdx + 1).trim()
+                if (targetExpr.isEmpty() || !isValidIdentifier(attrName)) {
+                    throw EvalException("SyntaxError di baris ${line.line}: assignment atribut '$lhs' tidak valid.")
+                }
+                return Stmt.AttrAssign(line.line, targetExpr, attrName, expr)
+            }
+            if (!isValidIdentifier(lhs)) {
+                throw EvalException("SyntaxError di baris ${line.line}: nama variabel '$lhs' tidak valid.")
+            }
+            return Stmt.Assign(line.line, lhs, expr)
         }
         return Stmt.ExprOnly(line.line, text)
     }
@@ -322,6 +367,7 @@ class MiniPythonEvaluator {
         stmts: List<Stmt>,
         scope: MutableMap<String, Any?>,
         functions: MutableMap<String, Stmt.DefFunc>,
+        classes: MutableMap<String, PyClass>,
         stdout: MutableList<String>,
         tick: (Int) -> Unit
     ) {
@@ -329,12 +375,18 @@ class MiniPythonEvaluator {
             tick(stmt.line)
             when (stmt) {
                 is Stmt.Assign -> {
-                    scope[stmt.name] = evalExpr(stmt.expr, stmt.line, scope, functions, stdout, tick)
+                    scope[stmt.name] = evalExpr(stmt.expr, stmt.line, scope, functions, classes, stdout, tick)
+                }
+                is Stmt.AttrAssign -> {
+                    val target = evalExpr(stmt.targetExpr, stmt.line, scope, functions, classes, stdout, tick)
+                    val instance = target as? PyInstance
+                        ?: throw EvalException("AttributeError di baris ${stmt.line}: hanya objek class yang dapat diberi atribut '.${stmt.attrName}'.")
+                    instance.fields[stmt.attrName] = evalExpr(stmt.expr, stmt.line, scope, functions, classes, stdout, tick)
                 }
                 is Stmt.AugAssign -> {
                     val current = scope[stmt.name]
                         ?: throw EvalException("NameError di baris ${stmt.line}: variabel '${stmt.name}' belum didefinisikan.")
-                    val rhs = evalExpr(stmt.expr, stmt.line, scope, functions, stdout, tick)
+                    val rhs = evalExpr(stmt.expr, stmt.line, scope, functions, classes, stdout, tick)
                     scope[stmt.name] = when (stmt.op) {
                         "+=" -> applyPlus(current, rhs, stmt.line)
                         "-=" -> applyNumericOp(current, rhs, stmt.line) { a, b -> a - b }
@@ -348,10 +400,10 @@ class MiniPythonEvaluator {
                     }
                 }
                 is Stmt.ExprOnly -> {
-                    evalExpr(stmt.expr, stmt.line, scope, functions, stdout, tick)
+                    evalExpr(stmt.expr, stmt.line, scope, functions, classes, stdout, tick)
                 }
                 is Stmt.Return -> {
-                    val value = stmt.expr?.let { evalExpr(it, stmt.line, scope, functions, stdout, tick) }
+                    val value = stmt.expr?.let { evalExpr(it, stmt.line, scope, functions, classes, stdout, tick) }
                     throw ReturnSignal(value)
                 }
                 is Stmt.IfBlock -> {
@@ -359,32 +411,39 @@ class MiniPythonEvaluator {
                         val matched = if (branch.condition == null) {
                             true
                         } else {
-                            isTruthy(evalExpr(branch.condition, stmt.line, scope, functions, stdout, tick))
+                            isTruthy(evalExpr(branch.condition, stmt.line, scope, functions, classes, stdout, tick))
                         }
                         if (matched) {
-                            executeBlock(branch.body, scope, functions, stdout, tick)
+                            executeBlock(branch.body, scope, functions, classes, stdout, tick)
                             break
                         }
                     }
                 }
                 is Stmt.ForRange -> {
-                    val iterable = evalExpr(stmt.iterableExpr, stmt.line, scope, functions, stdout, tick)
+                    val iterable = evalExpr(stmt.iterableExpr, stmt.line, scope, functions, classes, stdout, tick)
                     val items = iterable as? List<*>
                         ?: throw EvalException("TypeError di baris ${stmt.line}: objek tidak dapat diiterasi dalam 'for'.")
                     for (item in items) {
                         tick(stmt.line)
                         scope[stmt.varName] = item
-                        executeBlock(stmt.body, scope, functions, stdout, tick)
+                        executeBlock(stmt.body, scope, functions, classes, stdout, tick)
                     }
                 }
                 is Stmt.WhileLoop -> {
-                    while (isTruthy(evalExpr(stmt.condition, stmt.line, scope, functions, stdout, tick))) {
+                    while (isTruthy(evalExpr(stmt.condition, stmt.line, scope, functions, classes, stdout, tick))) {
                         tick(stmt.line)
-                        executeBlock(stmt.body, scope, functions, stdout, tick)
+                        executeBlock(stmt.body, scope, functions, classes, stdout, tick)
                     }
                 }
                 is Stmt.DefFunc -> {
                     functions[stmt.name] = stmt
+                }
+                is Stmt.ClassDef -> {
+                    classes[stmt.name] = PyClass(
+                        name = stmt.name,
+                        baseName = stmt.baseName,
+                        methods = stmt.methods.associateBy { it.name }
+                    )
                 }
             }
         }
@@ -395,11 +454,12 @@ class MiniPythonEvaluator {
         line: Int,
         scope: MutableMap<String, Any?>,
         functions: MutableMap<String, Stmt.DefFunc>,
+        classes: MutableMap<String, PyClass>,
         stdout: MutableList<String>,
         tick: (Int) -> Unit
     ): Any? {
         val tokens = tokenize(expr, line)
-        val parser = ExprParser(tokens, line, scope, functions, stdout, tick)
+        val parser = ExprParser(tokens, line, scope, functions, classes, stdout, tick)
         val value = parser.parseOr()
         if (!parser.isAtEnd()) {
             throw EvalException("SyntaxError di baris $line: token tidak terduga '${parser.peek().text}'.")
@@ -407,7 +467,7 @@ class MiniPythonEvaluator {
         return value
     }
 
-    private enum class TokType { NUM, STR, ID, OP, LPAREN, RPAREN, LBRACK, RBRACK, COMMA }
+    private enum class TokType { NUM, STR, ID, OP, LPAREN, RPAREN, LBRACK, RBRACK, COMMA, DOT }
     private data class Tok(val type: TokType, val text: String)
 
     private fun tokenize(input: String, line: Int): List<Tok> {
@@ -463,6 +523,7 @@ class MiniPythonEvaluator {
                 ch == '[' -> { out += Tok(TokType.LBRACK, "["); i++ }
                 ch == ']' -> { out += Tok(TokType.RBRACK, "]"); i++ }
                 ch == ',' -> { out += Tok(TokType.COMMA, ","); i++ }
+                ch == '.' -> { out += Tok(TokType.DOT, "."); i++ }
                 else -> {
                     val two = if (i + 1 < input.length) input.substring(i, i + 2) else ""
                     if (two in setOf("==", "!=", ">=", "<=", "//")) {
@@ -485,6 +546,7 @@ class MiniPythonEvaluator {
         private val line: Int,
         private val scope: MutableMap<String, Any?>,
         private val functions: MutableMap<String, Stmt.DefFunc>,
+        private val classes: MutableMap<String, PyClass>,
         private val stdout: MutableList<String>,
         private val tick: (Int) -> Unit
     ) {
@@ -600,28 +662,99 @@ class MiniPythonEvaluator {
 
         private fun parsePostfix(): Any? {
             var value = parsePrimary()
-            while (!isAtEnd() && tokens[pos].type == TokType.LBRACK) {
-                pos++ // '['
-                val idxVal = parseOr()
-                if (isAtEnd() || tokens[pos].type != TokType.RBRACK) {
-                    throw EvalException("SyntaxError di baris $line: kurung siku ']' belum ditutup.")
-                }
-                pos++
-                val idx = (idxVal as? Number)?.toInt()
-                    ?: throw EvalException("TypeError di baris $line: indeks list harus angka.")
-                value = when (value) {
-                    is List<*> -> {
-                        val realIdx = if (idx < 0) value.size + idx else idx
-                        value.getOrElse(realIdx) { throw EvalException("IndexError di baris $line: indeks di luar batas.") }
+            while (!isAtEnd() && (tokens[pos].type == TokType.LBRACK || tokens[pos].type == TokType.DOT)) {
+                if (tokens[pos].type == TokType.LBRACK) {
+                    pos++ // '['
+                    val idxVal = parseOr()
+                    if (isAtEnd() || tokens[pos].type != TokType.RBRACK) {
+                        throw EvalException("SyntaxError di baris $line: kurung siku ']' belum ditutup.")
                     }
-                    is String -> {
-                        val realIdx = if (idx < 0) value.length + idx else idx
-                        value.getOrNull(realIdx)?.toString() ?: throw EvalException("IndexError di baris $line: indeks string di luar batas.")
+                    pos++
+                    val idx = (idxVal as? Number)?.toInt()
+                        ?: throw EvalException("TypeError di baris $line: indeks list harus angka.")
+                    value = when (value) {
+                        is List<*> -> {
+                            val realIdx = if (idx < 0) value.size + idx else idx
+                            value.getOrElse(realIdx) { throw EvalException("IndexError di baris $line: indeks di luar batas.") }
+                        }
+                        is String -> {
+                            val realIdx = if (idx < 0) value.length + idx else idx
+                            value.getOrNull(realIdx)?.toString() ?: throw EvalException("IndexError di baris $line: indeks string di luar batas.")
+                        }
+                        else -> throw EvalException("TypeError di baris $line: objek tidak mendukung indexing.")
                     }
-                    else -> throw EvalException("TypeError di baris $line: objek tidak mendukung indexing.")
+                } else {
+                    pos++ // '.'
+                    if (isAtEnd() || tokens[pos].type != TokType.ID) {
+                        throw EvalException("SyntaxError di baris $line: nama atribut/method setelah '.' tidak valid.")
+                    }
+                    val memberName = tokens[pos++].text
+                    if (!isAtEnd() && tokens[pos].type == TokType.LPAREN) {
+                        val args = parseCallArgs()
+                        value = invokeMethod(value, memberName, args)
+                    } else {
+                        val instance = value as? PyInstance
+                            ?: throw EvalException("AttributeError di baris $line: objek tidak memiliki atribut '$memberName'.")
+                        if (!instance.fields.containsKey(memberName)) {
+                            throw EvalException("AttributeError di baris $line: '${instance.pyClass.name}' tidak memiliki atribut '$memberName'.")
+                        }
+                        value = instance.fields[memberName]
+                    }
                 }
             }
             return value
+        }
+
+        private fun parseCallArgs(): List<Any?> {
+            pos++ // '('
+            val args = mutableListOf<Any?>()
+            if (!isAtEnd() && tokens[pos].type != TokType.RPAREN) {
+                args += parseOr()
+                while (!isAtEnd() && tokens[pos].type == TokType.COMMA) {
+                    pos++
+                    args += parseOr()
+                }
+            }
+            if (isAtEnd() || tokens[pos].type != TokType.RPAREN) {
+                throw EvalException("SyntaxError di baris $line: tanda kurung ')' pada pemanggilan fungsi belum ditutup.")
+            }
+            pos++
+            return args
+        }
+
+        private fun findMethod(pyClass: PyClass, methodName: String): Stmt.DefFunc? {
+            var cur: PyClass? = pyClass
+            var guard = 0
+            while (cur != null && guard++ < 16) {
+                cur.methods[methodName]?.let { return it }
+                cur = cur.baseName?.let { classes[it] }
+            }
+            return null
+        }
+
+        private fun invokeMethod(target: Any?, methodName: String, args: List<Any?>): Any? {
+            val instance = target as? PyInstance
+                ?: throw EvalException("AttributeError di baris $line: objek tidak memiliki method '$methodName'.")
+            val method = findMethod(instance.pyClass, methodName)
+                ?: throw EvalException("AttributeError di baris $line: '${instance.pyClass.name}' tidak memiliki method '$methodName'.")
+            if (method.params.isEmpty()) {
+                throw EvalException("TypeError di baris $line: method '$methodName' di class '${instance.pyClass.name}' wajib memiliki parameter 'self'.")
+            }
+            val expectedArgs = method.params.size - 1
+            if (args.size != expectedArgs) {
+                throw EvalException("TypeError di baris $line: '$methodName()' butuh $expectedArgs argumen, diberikan ${args.size}.")
+            }
+            val localScope = scope.toMutableMap()
+            localScope[method.params[0]] = instance
+            for (idx in args.indices) {
+                localScope[method.params[idx + 1]] = args[idx]
+            }
+            return try {
+                executeBlock(method.body, localScope, functions, classes, stdout, tick)
+                null
+            } catch (ret: ReturnSignal) {
+                ret.value
+            }
         }
 
         private fun parsePrimary(): Any? {
@@ -715,6 +848,17 @@ class MiniPythonEvaluator {
                 "str" -> formatPy(args.singleOrNull())
                 "bool" -> isTruthy(args.singleOrNull())
                 else -> {
+                    val pyClass = classes[name]
+                    if (pyClass != null) {
+                        val instance = PyInstance(pyClass)
+                        val initMethod = findMethod(pyClass, "__init__")
+                        if (initMethod != null) {
+                            invokeMethod(instance, "__init__", args)
+                        } else if (args.isNotEmpty()) {
+                            throw EvalException("TypeError di baris $line: '$name()' tidak menerima argumen.")
+                        }
+                        return instance
+                    }
                     val fn = functions[name]
                         ?: throw EvalException("NameError di baris $line: fungsi '$name' tidak dikenal.")
                     if (args.size != fn.params.size) {
@@ -723,7 +867,7 @@ class MiniPythonEvaluator {
                     val localScope = scope.toMutableMap()
                     fn.params.forEachIndexed { idx, p -> localScope[p] = args[idx] }
                     try {
-                        executeBlock(fn.body, localScope, functions, stdout, tick)
+                        executeBlock(fn.body, localScope, functions, classes, stdout, tick)
                         null
                     } catch (ret: ReturnSignal) {
                         ret.value
@@ -804,6 +948,7 @@ class MiniPythonEvaluator {
         true -> "True"
         false -> "False"
         is List<*> -> v.joinToString(", ", "[", "]") { formatPy(it) }
+        is PyInstance -> "<${v.pyClass.name} object>"
         else -> v.toString()
     }
 
