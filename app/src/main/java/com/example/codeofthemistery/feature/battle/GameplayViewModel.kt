@@ -248,6 +248,7 @@ class GameplayViewModel(
         is SceneStep.CodeBattleStep -> step.isBoss
         is SceneStep.NarrationStep -> step.enemyType in setOf(
             EnemyType.GOLEM,
+            EnemyType.CACHE_PHANTOM,
             EnemyType.CORRUPTED_ARCHITECT,
             EnemyType.NULL_KERNEL
         ) || (step.enemyType == EnemyType.DRONE && enemyMaxHp >= 150)

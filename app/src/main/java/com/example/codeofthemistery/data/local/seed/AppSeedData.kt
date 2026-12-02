@@ -67,10 +67,10 @@ object AppSeedData {
         ),
         ChapterMeta(
             id = 4,
-            title = "Chapter IV : Data Vault Structures",
-            subtitle = "Mengelola List dan Dictionary untuk inventaris sistem",
+            title = "Chapter IV : The Memory Vault",
+            subtitle = "Mengelola List dan Dictionary untuk memulihkan arsip kota",
             topicLabel = "List & Dictionary",
-            isPlayable = false,
+            isPlayable = true,
             rewardXp = 1000,
             rewardPoints = 1500
         ),
@@ -273,6 +273,7 @@ object AppSeedData {
         1 -> chapter1Script
         2 -> Chapter2Script.script
         3 -> chapter3Script
+        4 -> Chapter4Script.script
         6 -> chapter6Script
         7 -> chapter7Script
         else -> chapter1Script

@@ -26,6 +26,8 @@ enum class EnemyType {
     TURRET,
     DRONE,
     GOLEM,
+    DATA_MIMIC,
+    CACHE_PHANTOM,
     VEX,
     BLUEPRINT_SENTINEL,
     CORRUPTED_ARCHITECT,
@@ -52,6 +54,7 @@ enum class BackgroundKey {
     STORY_ERROR,
     DOKJA_STREET,
     SUBWAY_FIREWALL,
+    MEMORY_VAULT,
     BLUEPRINT_CITADEL,
     NULL_KERNEL
 }
