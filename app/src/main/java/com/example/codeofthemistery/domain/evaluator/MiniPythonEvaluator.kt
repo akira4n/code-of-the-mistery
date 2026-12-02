@@ -107,6 +107,12 @@ class MiniPythonEvaluator {
                 return "LogicError: Kode harus menggunakan kata kunci '$kw'."
             }
         }
+        for (pattern in rule.requiredPatterns) {
+            val regex = Regex(pattern)
+            if (!regex.containsMatchIn(strippedCode)) {
+                return "LogicError: Struktur kondisi/operator pada kode belum sesuai instruksi misi."
+            }
+        }
         for (varName in rule.nonEmptyStringVars) {
             val v = vars[varName]
             if (v !is String || v.isBlank()) {

@@ -108,6 +108,7 @@ fun SpriteViewport(
     val bgRes = when (backgroundKey) {
         BackgroundKey.STORY_ERROR -> R.drawable.bg_story_error
         BackgroundKey.DOKJA_STREET -> R.drawable.bg_dokja_street
+        BackgroundKey.SUBWAY_FIREWALL -> R.drawable.bg_ch2_subway_firewall
     }
 
     val heroFrames = remember(heroAnim) {
@@ -157,10 +158,15 @@ fun SpriteViewport(
                 EnemyAnimState.ATTACK -> listOf(R.drawable.slime_atk_1, R.drawable.slime_atk_2)
                 EnemyAnimState.IDLE -> listOf(R.drawable.slime_idle_1, R.drawable.slime_idle_2)
             }
-            EnemyType.DRONE -> if (enemyAnim == EnemyAnimState.DEATH) {
-                listOf(R.drawable.drone_death_1, R.drawable.drone_death_2)
-            } else {
-                listOf(R.drawable.drone_atk_1, R.drawable.drone_atk_2)
+            EnemyType.TURRET -> when (enemyAnim) {
+                EnemyAnimState.DEATH -> listOf(R.drawable.turret_death_1, R.drawable.turret_death_2)
+                EnemyAnimState.ATTACK -> listOf(R.drawable.turret_atk_1, R.drawable.turret_atk_2)
+                EnemyAnimState.IDLE -> listOf(R.drawable.turret_idle_1, R.drawable.turret_idle_2)
+            }
+            EnemyType.DRONE -> when (enemyAnim) {
+                EnemyAnimState.DEATH -> listOf(R.drawable.drone_death_1, R.drawable.drone_death_2)
+                EnemyAnimState.ATTACK -> listOf(R.drawable.drone_atk_1, R.drawable.drone_atk_2)
+                EnemyAnimState.IDLE -> listOf(R.drawable.drone_idle_1, R.drawable.drone_idle_2)
             }
             EnemyType.GOLEM -> when (enemyAnim) {
                 EnemyAnimState.DEATH -> listOf(
@@ -357,6 +363,7 @@ fun SpriteViewport(
     val enemySize = when {
         isCompact -> 96.dp
         enemyType == EnemyType.SLIME -> 108.dp
+        enemyType == EnemyType.TURRET -> 118.dp
         else -> 134.dp
     }
 
@@ -447,6 +454,9 @@ fun SpriteViewport(
                                     if (enemyAnim == EnemyAnimState.IDLE) {
                                         scaleY = breathScaleY
                                         transformOrigin = TransformOrigin(0.5f, 1f)
+                                    }
+                                    if (enemyType == EnemyType.DRONE && enemyAnim != EnemyAnimState.DEATH) {
+                                        translationY = ariaHoverY * 1.4f
                                     }
                                 },
                             contentScale = ContentScale.Fit,

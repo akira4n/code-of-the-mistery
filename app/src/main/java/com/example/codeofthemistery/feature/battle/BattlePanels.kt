@@ -638,7 +638,7 @@ fun PythonCodeEditorPanel(
             Text(text = step.lessonSummary, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
             if (bossWeakened && step.isBoss) {
                 Spacer(modifier = Modifier.height(6.dp))
-                TerminalBadge(text = "SECRET CLUE AKTIF • OVERDRIVE 150 TERBUKA", color = CyanTerminal)
+                TerminalBadge(text = step.overdriveBadgeText, color = CyanTerminal)
             }
             if (showHint && hasLaptop) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -731,7 +731,7 @@ fun PythonCodeEditorPanel(
                         HorizontalDivider(color = BorderMuted.copy(alpha = 0.5f))
                     }
 
-                    val quickTokens = listOf("=", ":", "\"\"", "()", ">", "    ")
+                    val quickTokens = listOf("=", ":", "\"\"", "()", "<", ">", "    ")
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -880,6 +880,8 @@ private fun PortraitAvatarFrame(
         PortraitKey.HERO -> R.drawable.portrait_hero
         PortraitKey.ARIA -> R.drawable.portrait_aria
         PortraitKey.VEX -> R.drawable.portrait_vex
+        PortraitKey.VEX_SERIOUS -> R.drawable.portrait_vex_serious
+        PortraitKey.RINA -> R.drawable.portrait_rina
         PortraitKey.NONE -> return
     }
     val borderCol = speakerColor(portrait)
@@ -901,7 +903,8 @@ private fun PortraitAvatarFrame(
 
 private fun speakerColor(portrait: PortraitKey): Color = when (portrait) {
     PortraitKey.ARIA -> CyanTerminal
-    PortraitKey.VEX -> CrimsonDanger
+    PortraitKey.VEX, PortraitKey.VEX_SERIOUS -> CrimsonDanger
+    PortraitKey.RINA -> GoldAccent
     else -> PrimaryLavender
 }
 

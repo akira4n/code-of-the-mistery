@@ -11,5 +11,6 @@ interface InventoryRepository {
     suspend fun equipItemToSlot(userId: String, itemId: String, targetSlot: Int): AppResult<String?>
     suspend fun unequipItem(userId: String, itemId: String): AppResult<Unit>
     suspend fun consumeItem(userId: String, itemId: String): AppResult<Unit>
+    suspend fun grantItem(userId: String, itemId: String, quantity: Int = 1): OwnedItem?
     suspend fun grantLootByHp(userId: String, hpRemaining: Int): OwnedItem?
 }

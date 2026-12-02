@@ -15,12 +15,15 @@ enum class PortraitKey {
     NONE,
     HERO,
     ARIA,
-    VEX
+    VEX,
+    VEX_SERIOUS,
+    RINA
 }
 
 enum class EnemyType {
     NONE,
     SLIME,
+    TURRET,
     DRONE,
     GOLEM,
     VEX
@@ -43,7 +46,8 @@ enum class EnemyAnimState {
 
 enum class BackgroundKey {
     STORY_ERROR,
-    DOKJA_STREET
+    DOKJA_STREET,
+    SUBWAY_FIREWALL
 }
 
 data class AlignmentSummary(
@@ -67,7 +71,9 @@ data class BranchOption(
     val consequenceBadge: String,
     val unlockClue: ClueDefinition? = null,
     val bonusForce: Int = 0,
-    val weakensBoss: Boolean = false
+    val weakensBoss: Boolean = false,
+    val bonusItemId: String? = null,
+    val bonusItemQuantity: Int = 1
 )
 
 data class ChapterSummary(
@@ -94,6 +100,7 @@ data class ClueDefinition(
 /** Validation constraints checked after running user Python code in [MiniPythonEvaluator]. */
 data class CodeValidationRule(
     val requiredKeywords: List<String> = emptyList(),
+    val requiredPatterns: List<String> = emptyList(),
     val nonEmptyStringVars: List<String> = emptyList(),
     val expectedVars: Map<String, Any> = emptyMap(),
     val allowedVarValues: Map<String, List<Any>> = emptyMap(),
@@ -203,7 +210,10 @@ sealed interface SceneStep {
         val showAriaCompanion: Boolean = true,
         override val backgroundKey: BackgroundKey = BackgroundKey.DOKJA_STREET,
         override val enemyType: EnemyType = EnemyType.GOLEM,
-        val isBoss: Boolean = false
+        val isBoss: Boolean = false,
+        val overdriveVarName: String? = null,
+        val overdriveVarValue: Any? = null,
+        val overdriveBadgeText: String = "SECRET CLUE AKTIF • OVERDRIVE 150 TERBUKA"
     ) : SceneStep
 
     data class LootClaimStep(

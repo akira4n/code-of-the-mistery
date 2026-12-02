@@ -87,6 +87,23 @@ class InventorySlotSwapTest {
         assertTrue(result is AppResult.Error)
     }
 
+    @Test
+    fun `grantItem increments existing consumable quantity and unlocks new items`() = runTest {
+        val uid = "user_1"
+        val (repo, dao) = createRepo(AppSeedData.defaultItemsForNewUser(uid))
+
+        val grantedPotion = repo.grantItem(uid, "item_syntax_potion", quantity = 1)
+        assertEquals("item_syntax_potion", grantedPotion?.itemId)
+        assertEquals(2, grantedPotion?.quantity)
+        assertEquals(2, dao.getUserItem(uid, "item_syntax_potion")?.quantity)
+
+        val grantedVisor = repo.grantItem(uid, "item_debugger_visor", quantity = 1)
+        assertEquals("item_debugger_visor", grantedVisor?.itemId)
+        assertTrue(grantedVisor?.isUnlocked == true)
+        assertEquals(1, dao.getUserItem(uid, "item_debugger_visor")?.quantity)
+        assertTrue(dao.getUserItem(uid, "item_debugger_visor")?.isUnlocked == true)
+    }
+
     private class FakeInventoryDao(initial: List<UserItemEntity>) : InventoryDao() {
         private val catalog = mutableListOf<ItemEntity>()
         private val userItems = initial.toMutableList()

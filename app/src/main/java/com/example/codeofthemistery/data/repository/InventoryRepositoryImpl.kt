@@ -104,6 +104,38 @@ class InventoryRepositoryImpl(
         return AppResult.Success(Unit)
     }
 
+    override suspend fun grantItem(userId: String, itemId: String, quantity: Int): OwnedItem? {
+        if (quantity <= 0) return null
+        catalogSeeder.ensureSeeded()
+        val catalog = inventoryDao.getAllCatalogItems().find { it.id == itemId } ?: return null
+        val existing = inventoryDao.getUserItem(userId, itemId)
+        if (existing == null) {
+            inventoryDao.upsertUserItem(
+                UserItemEntity(
+                    userId = userId,
+                    itemId = itemId,
+                    quantity = quantity,
+                    equippedSlot = null,
+                    isUnlocked = true
+                )
+            )
+        } else {
+            inventoryDao.addQuantity(userId, itemId, quantity)
+        }
+        return OwnedItem(
+            itemId = catalog.id,
+            name = catalog.name,
+            description = catalog.description,
+            statLabel = catalog.statLabel,
+            type = runCatching { ItemType.valueOf(catalog.type) }.getOrDefault(ItemType.EQUIPMENT),
+            rarity = runCatching { ItemRarity.valueOf(catalog.rarity) }.getOrDefault(ItemRarity.COMMON),
+            quantity = (existing?.quantity ?: 0) + quantity,
+            equippedSlot = existing?.equippedSlot,
+            canUnequip = catalog.canUnequip,
+            isUnlocked = true
+        )
+    }
+
     override suspend fun grantLootByHp(userId: String, hpRemaining: Int): OwnedItem? {
         catalogSeeder.ensureSeeded()
         val userItems = inventoryDao.getUserItems(userId).associateBy { it.itemId }
