@@ -26,7 +26,11 @@ enum class EnemyType {
     TURRET,
     DRONE,
     GOLEM,
-    VEX
+    VEX,
+    BLUEPRINT_SENTINEL,
+    CORRUPTED_ARCHITECT,
+    NULL_VANGUARD,
+    NULL_KERNEL
 }
 
 enum class HeroAnimState {
@@ -47,7 +51,9 @@ enum class EnemyAnimState {
 enum class BackgroundKey {
     STORY_ERROR,
     DOKJA_STREET,
-    SUBWAY_FIREWALL
+    SUBWAY_FIREWALL,
+    BLUEPRINT_CITADEL,
+    NULL_KERNEL
 }
 
 data class AlignmentSummary(

@@ -109,6 +109,8 @@ fun SpriteViewport(
         BackgroundKey.STORY_ERROR -> R.drawable.bg_story_error
         BackgroundKey.DOKJA_STREET -> R.drawable.bg_dokja_street
         BackgroundKey.SUBWAY_FIREWALL -> R.drawable.bg_ch2_subway_firewall
+        BackgroundKey.BLUEPRINT_CITADEL -> R.drawable.bg_ch6_blueprint_citadel
+        BackgroundKey.NULL_KERNEL -> R.drawable.bg_ch7_null_kernel
     }
 
     val heroFrames = remember(heroAnim) {
@@ -189,6 +191,10 @@ fun SpriteViewport(
                 )
             }
             EnemyType.VEX -> listOf(R.drawable.vex_idle_1, R.drawable.vex_idle_2)
+            EnemyType.BLUEPRINT_SENTINEL -> listOf(R.drawable.enemy_blueprint_sentinel)
+            EnemyType.CORRUPTED_ARCHITECT -> listOf(R.drawable.boss_corrupted_architect)
+            EnemyType.NULL_VANGUARD -> listOf(R.drawable.enemy_null_vanguard)
+            EnemyType.NULL_KERNEL -> listOf(R.drawable.boss_null_kernel)
         }
     }
 
@@ -364,6 +370,7 @@ fun SpriteViewport(
         isCompact -> 96.dp
         enemyType == EnemyType.SLIME -> 108.dp
         enemyType == EnemyType.TURRET -> 118.dp
+        enemyType == EnemyType.CORRUPTED_ARCHITECT || enemyType == EnemyType.NULL_KERNEL -> 142.dp
         else -> 134.dp
     }
 
@@ -455,7 +462,7 @@ fun SpriteViewport(
                                         scaleY = breathScaleY
                                         transformOrigin = TransformOrigin(0.5f, 1f)
                                     }
-                                    if (enemyType == EnemyType.DRONE && enemyAnim != EnemyAnimState.DEATH) {
+                                    if ((enemyType == EnemyType.DRONE || enemyType == EnemyType.BLUEPRINT_SENTINEL || enemyType == EnemyType.NULL_KERNEL) && enemyAnim != EnemyAnimState.DEATH) {
                                         translationY = ariaHoverY * 1.4f
                                     }
                                 },

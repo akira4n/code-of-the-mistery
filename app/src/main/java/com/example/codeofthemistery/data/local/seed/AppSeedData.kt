@@ -1,4 +1,4 @@
-package com.example.codeofthemistery.data.local.seed
+﻿package com.example.codeofthemistery.data.local.seed
 
 import com.example.codeofthemistery.data.local.entity.AchievementEntity
 import com.example.codeofthemistery.data.local.entity.ChapterProgressEntity
@@ -670,7 +670,7 @@ object AppSeedData {
                 speaker = "PROTAGONIS",
                 portrait = PortraitKey.HERO,
                 text = "Semua pohon, bangunan, bahkan perisai di The Blueprint Citadel terlihat seperti sketsa wireframe 3D ungu-putih yang melayang...",
-                backgroundKey = BackgroundKey.DOKJA_STREET,
+                backgroundKey = BackgroundKey.BLUEPRINT_CITADEL,
                 heroAnim = HeroAnimState.RUN,
                 enemyType = EnemyType.NONE
             ),
@@ -681,7 +681,7 @@ object AppSeedData {
                 showAriaCompanion = true,
                 microLessonBadge = "MATERI PYTHON • CLASS, __init__ & SELF",
                 text = "Selamat datang di The Blueprint Citadel! Bayangkan `class` seperti cetakan kue dan `object` adalah kuenya. Fungsi `def __init__(self, ...):` otomatis berjalan saat objek dibuat untuk mengisi `self.atribut`, dan setiap method wajib menerima `self` sebagai parameter pertamanya!",
-                backgroundKey = BackgroundKey.DOKJA_STREET,
+                backgroundKey = BackgroundKey.BLUEPRINT_CITADEL,
                 heroAnim = HeroAnimState.IDLE,
                 enemyType = EnemyType.NONE,
                 systemBubbleText = "Memasuki The Blueprint Citadel: Protokol Object-Oriented aktif.",
@@ -700,7 +700,7 @@ object AppSeedData {
                 portrait = PortraitKey.VEX,
                 showAriaCompanion = true,
                 text = "self.corrupted = True... Siapa pun kalian... jangan dekati... The Null Kernel mengendalikan class utamaku agar virus tidak menyebar ke kota!",
-                backgroundKey = BackgroundKey.DOKJA_STREET,
+                backgroundKey = BackgroundKey.BLUEPRINT_CITADEL,
                 heroAnim = HeroAnimState.IDLE,
                 enemyType = EnemyType.VEX,
                 enemyAnim = EnemyAnimState.IDLE,
@@ -712,7 +712,7 @@ object AppSeedData {
                 portrait = PortraitKey.VEX,
                 showAriaCompanion = true,
                 prompt = "Rantai kode error melilit altar Dr. Arka. Bagaimana kamu memulihkan class miliknya?",
-                backgroundKey = BackgroundKey.DOKJA_STREET,
+                backgroundKey = BackgroundKey.BLUEPRINT_CITADEL,
                 enemyType = EnemyType.VEX,
                 options = listOf(
                     BranchOption(
@@ -753,9 +753,9 @@ object AppSeedData {
                 showAriaCompanion = true,
                 microLessonBadge = "MATERI PYTHON • PARAMETER SELF PADA METHOD",
                 text = "Blueprint Sentinel menghadang! Ingat aturan emas OOP Python: jika method di dalam class ditulis `def roar():` tanpa `self`, Python akan melempar `TypeError` saat `sentinel.roar()` dipanggil karena objek otomatis mengirim dirinya sendiri sebagai argumen pertama!",
-                backgroundKey = BackgroundKey.DOKJA_STREET,
+                backgroundKey = BackgroundKey.BLUEPRINT_CITADEL,
                 heroAnim = HeroAnimState.IDLE,
-                enemyType = EnemyType.DRONE,
+                enemyType = EnemyType.BLUEPRINT_SENTINEL,
                 enemyAnim = EnemyAnimState.IDLE,
                 enemyMaxHp = 110,
                 enemyName = "Blueprint Sentinel",
@@ -782,8 +782,8 @@ object AppSeedData {
                 damageToEnemy = 55,
                 enemyMaxHp = 110,
                 enemyName = "Blueprint Sentinel",
-                backgroundKey = BackgroundKey.DOKJA_STREET,
-                enemyType = EnemyType.DRONE,
+                backgroundKey = BackgroundKey.BLUEPRINT_CITADEL,
+                enemyType = EnemyType.BLUEPRINT_SENTINEL,
                 showAriaCompanion = true,
                 isBoss = false
             ),
@@ -803,8 +803,8 @@ object AppSeedData {
                 damageToEnemy = 55,
                 enemyMaxHp = 110,
                 enemyName = "Blueprint Sentinel",
-                backgroundKey = BackgroundKey.DOKJA_STREET,
-                enemyType = EnemyType.DRONE,
+                backgroundKey = BackgroundKey.BLUEPRINT_CITADEL,
+                enemyType = EnemyType.BLUEPRINT_SENTINEL,
                 showAriaCompanion = true,
                 isBoss = false
             ),
@@ -817,9 +817,9 @@ object AppSeedData {
                 showAriaCompanion = true,
                 microLessonBadge = "MATERI BOSS • INSTANSIASI & METHOD PURIFIER",
                 text = "Corrupted Architect (Dr. Arka) melancarkan `INSTANTIATING_METEOR()`! Untuk memurnikan class-nya, ciptakan objek nyata dari `class Purifier` dengan `blade = Purifier(150)`, lalu panggil method-nya dengan tanda titik: `blade.purify()`!",
-                backgroundKey = BackgroundKey.DOKJA_STREET,
+                backgroundKey = BackgroundKey.BLUEPRINT_CITADEL,
                 heroAnim = HeroAnimState.IDLE,
-                enemyType = EnemyType.GOLEM,
+                enemyType = EnemyType.CORRUPTED_ARCHITECT,
                 enemyAnim = EnemyAnimState.IDLE,
                 enemyMaxHp = 280,
                 enemyName = "Corrupted Architect",
@@ -841,8 +841,8 @@ object AppSeedData {
                 damageToEnemy = 140,
                 enemyMaxHp = 280,
                 enemyName = "Corrupted Architect",
-                backgroundKey = BackgroundKey.DOKJA_STREET,
-                enemyType = EnemyType.GOLEM,
+                backgroundKey = BackgroundKey.BLUEPRINT_CITADEL,
+                enemyType = EnemyType.CORRUPTED_ARCHITECT,
                 showAriaCompanion = true,
                 isBoss = true
             ),
@@ -879,8 +879,8 @@ object AppSeedData {
                 enemyMaxHp = 280,
                 enemyName = "Corrupted Architect",
                 showAriaCompanion = true,
-                backgroundKey = BackgroundKey.DOKJA_STREET,
-                enemyType = EnemyType.GOLEM,
+                backgroundKey = BackgroundKey.BLUEPRINT_CITADEL,
+                enemyType = EnemyType.CORRUPTED_ARCHITECT,
                 isBoss = true
             ),
 
@@ -890,8 +890,8 @@ object AppSeedData {
                 enemyName = "Corrupted Architect",
                 enemyMaxHp = 280,
                 message = "Lingkaran sihir wireframe bersinar ungu-emas — rantai error pada Dr. Arka hancur! Klaim Epic Architect Core dari Cyber Loot.",
-                backgroundKey = BackgroundKey.DOKJA_STREET,
-                enemyType = EnemyType.GOLEM
+                backgroundKey = BackgroundKey.BLUEPRINT_CITADEL,
+                enemyType = EnemyType.CORRUPTED_ARCHITECT
             )
         )
     )
@@ -911,7 +911,7 @@ object AppSeedData {
                 portrait = PortraitKey.ARIA,
                 showAriaCompanion = true,
                 text = "Kita sampai di titik nol: Zero-Point Kernel Core. Pilar-pilar hexadecimal 0xDEADCODE melayang menuju pusaran hitam di tengah realitas.",
-                backgroundKey = BackgroundKey.STORY_ERROR,
+                backgroundKey = BackgroundKey.NULL_KERNEL,
                 heroAnim = HeroAnimState.IDLE,
                 enemyType = EnemyType.NONE
             ),
@@ -922,7 +922,7 @@ object AppSeedData {
                 showAriaCompanion = true,
                 microLessonBadge = "MATERI PYTHON • ALGORITMA FILTER, MAX & FUNGSI",
                 text = "Di pertarungan puncak ini kita menggabungkan semua ilmu menjadi Algoritma Pembersih: mencari nilai maksimum dengan `>` (bukan `<`), serta menyaring sinyal positif (`if item > 0:`) di dalam loop `for` dan fungsi `def`!",
-                backgroundKey = BackgroundKey.STORY_ERROR,
+                backgroundKey = BackgroundKey.NULL_KERNEL,
                 heroAnim = HeroAnimState.IDLE,
                 enemyType = EnemyType.NONE,
                 systemBubbleText = "VEX: \"Semua yang kita pelajari — variabel, kondisi, loop, fungsi, hingga class — akan diuji di sini.\"",
@@ -941,7 +941,7 @@ object AppSeedData {
                 portrait = PortraitKey.HERO,
                 showAriaCompanion = true,
                 text = "Konsol akhir menampilkan dua protokol: APPLY ORIGIN PATCH vs EXECUTE HARD PURGE. Jika cukup banyak Secret Clues terkumpul, kita bisa menambal kernel tanpa menghapus ingatan kota!",
-                backgroundKey = BackgroundKey.STORY_ERROR,
+                backgroundKey = BackgroundKey.NULL_KERNEL,
                 heroAnim = HeroAnimState.IDLE,
                 enemyType = EnemyType.VEX,
                 enemyAnim = EnemyAnimState.IDLE,
@@ -953,7 +953,7 @@ object AppSeedData {
                 portrait = PortraitKey.VEX,
                 showAriaCompanion = true,
                 prompt = "Ini saat terakhir menentukan nasib Kernel Bumi. Protokol mana yang akan kamu jalankan?",
-                backgroundKey = BackgroundKey.STORY_ERROR,
+                backgroundKey = BackgroundKey.NULL_KERNEL,
                 enemyType = EnemyType.VEX,
                 options = listOf(
                     BranchOption(
@@ -994,9 +994,9 @@ object AppSeedData {
                 showAriaCompanion = true,
                 microLessonBadge = "MATERI PYTHON • PENCARIAN MAX & FILTERING",
                 text = "Null Vanguard menghadang! Ingat dua aturan algoritma: (1) Untuk mencari nilai terbesar (Max), ganti `best` hanya jika `s > best`. (2) Saat menjumlahkan sinyal positif saja, taruh `valid += p` di dalam cabang `if p > 0:`!",
-                backgroundKey = BackgroundKey.STORY_ERROR,
+                backgroundKey = BackgroundKey.NULL_KERNEL,
                 heroAnim = HeroAnimState.IDLE,
-                enemyType = EnemyType.DRONE,
+                enemyType = EnemyType.NULL_VANGUARD,
                 enemyAnim = EnemyAnimState.IDLE,
                 enemyMaxHp = 130,
                 enemyName = "Null Vanguard",
@@ -1024,8 +1024,8 @@ object AppSeedData {
                 damageToEnemy = 65,
                 enemyMaxHp = 130,
                 enemyName = "Null Vanguard",
-                backgroundKey = BackgroundKey.STORY_ERROR,
-                enemyType = EnemyType.DRONE,
+                backgroundKey = BackgroundKey.NULL_KERNEL,
+                enemyType = EnemyType.NULL_VANGUARD,
                 showAriaCompanion = true,
                 isBoss = false
             ),
@@ -1045,8 +1045,8 @@ object AppSeedData {
                 damageToEnemy = 65,
                 enemyMaxHp = 130,
                 enemyName = "Null Vanguard",
-                backgroundKey = BackgroundKey.STORY_ERROR,
-                enemyType = EnemyType.DRONE,
+                backgroundKey = BackgroundKey.NULL_KERNEL,
+                enemyType = EnemyType.NULL_VANGUARD,
                 showAriaCompanion = true,
                 isBoss = false
             ),
@@ -1059,9 +1059,9 @@ object AppSeedData {
                 showAriaCompanion = true,
                 microLessonBadge = "FINAL BOSS • KERNEL RESTORATION PROTOCOL",
                 text = "THE NULL KERNEL (0xDEADCODE) terbuka! Ini fase terakhir: gabungkan Filtering (`if item > 0`), Loop (`for`), dan Fungsi (`def`) untuk membersihkan `streams` lalu memanggil `stabilize(streams)` sebagai serangan penutup!",
-                backgroundKey = BackgroundKey.STORY_ERROR,
+                backgroundKey = BackgroundKey.NULL_KERNEL,
                 heroAnim = HeroAnimState.IDLE,
-                enemyType = EnemyType.GOLEM,
+                enemyType = EnemyType.NULL_KERNEL,
                 enemyAnim = EnemyAnimState.IDLE,
                 enemyMaxHp = 350,
                 enemyName = "The Null Kernel",
@@ -1083,8 +1083,8 @@ object AppSeedData {
                 damageToEnemy = 175,
                 enemyMaxHp = 350,
                 enemyName = "The Null Kernel",
-                backgroundKey = BackgroundKey.STORY_ERROR,
-                enemyType = EnemyType.GOLEM,
+                backgroundKey = BackgroundKey.NULL_KERNEL,
+                enemyType = EnemyType.NULL_KERNEL,
                 showAriaCompanion = true,
                 isBoss = true
             ),
@@ -1121,8 +1121,8 @@ object AppSeedData {
                 enemyMaxHp = 350,
                 enemyName = "The Null Kernel",
                 showAriaCompanion = true,
-                backgroundKey = BackgroundKey.STORY_ERROR,
-                enemyType = EnemyType.GOLEM,
+                backgroundKey = BackgroundKey.NULL_KERNEL,
+                enemyType = EnemyType.NULL_KERNEL,
                 isBoss = true
             ),
 
@@ -1132,8 +1132,8 @@ object AppSeedData {
                 enemyName = "The Null Kernel",
                 enemyMaxHp = 350,
                 message = "Cahaya neon ungu & cyan merobek inti 0xDEADCODE hingga langit digital pulih! Klaim Final Boss Loot Box sekarang.",
-                backgroundKey = BackgroundKey.STORY_ERROR,
-                enemyType = EnemyType.GOLEM
+                backgroundKey = BackgroundKey.NULL_KERNEL,
+                enemyType = EnemyType.NULL_KERNEL
             )
         )
     )
