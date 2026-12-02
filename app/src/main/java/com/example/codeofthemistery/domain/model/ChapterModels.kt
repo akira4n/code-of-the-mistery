@@ -28,7 +28,11 @@ enum class EnemyType {
     GOLEM,
     DATA_MIMIC,
     CACHE_PHANTOM,
-    VEX
+    VEX,
+    BLUEPRINT_SENTINEL,
+    CORRUPTED_ARCHITECT,
+    NULL_VANGUARD,
+    NULL_KERNEL
 }
 
 enum class HeroAnimState {
@@ -50,7 +54,9 @@ enum class BackgroundKey {
     STORY_ERROR,
     DOKJA_STREET,
     SUBWAY_FIREWALL,
-    MEMORY_VAULT
+    MEMORY_VAULT,
+    BLUEPRINT_CITADEL,
+    NULL_KERNEL
 }
 
 data class AlignmentSummary(

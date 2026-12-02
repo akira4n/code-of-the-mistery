@@ -81,9 +81,9 @@ class ChapterRepositoryImpl(
             )
         )
 
-        val nextChapterId = chapterId + 1
-        val nextMeta = AppSeedData.chaptersMeta.find { it.id == nextChapterId }
-        if (nextMeta != null && nextMeta.isPlayable) {
+        val nextMeta = AppSeedData.chaptersMeta.firstOrNull { it.id > chapterId && it.isPlayable }
+        if (nextMeta != null) {
+            val nextChapterId = nextMeta.id
             val nextRow = chapterDao.getChapterProgress(userId, nextChapterId)
             if (nextRow == null || nextRow.status == ChapterStatus.LOCKED.name) {
                 chapterDao.upsert(

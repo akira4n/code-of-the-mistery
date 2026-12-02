@@ -110,6 +110,8 @@ fun SpriteViewport(
         BackgroundKey.DOKJA_STREET -> R.drawable.bg_dokja_street
         BackgroundKey.SUBWAY_FIREWALL -> R.drawable.bg_ch2_subway_firewall
         BackgroundKey.MEMORY_VAULT -> R.drawable.bg_ch4_memory_vault
+        BackgroundKey.BLUEPRINT_CITADEL -> R.drawable.bg_ch6_blueprint_citadel
+        BackgroundKey.NULL_KERNEL -> R.drawable.bg_ch7_null_kernel
     }
 
     val heroFrames = remember(heroAnim) {
@@ -200,6 +202,14 @@ fun SpriteViewport(
                 EnemyAnimState.IDLE -> listOf(R.drawable.phantom_idle_1, R.drawable.phantom_idle_2)
             }
             EnemyType.VEX -> listOf(R.drawable.vex_idle_1, R.drawable.vex_idle_2)
+            EnemyType.BLUEPRINT_SENTINEL -> listOf(R.drawable.enemy_blueprint_sentinel)
+            EnemyType.CORRUPTED_ARCHITECT -> listOf(R.drawable.boss_corrupted_architect)
+            EnemyType.NULL_VANGUARD -> listOf(R.drawable.enemy_null_vanguard)
+            EnemyType.NULL_KERNEL -> when (enemyAnim) {
+                EnemyAnimState.DEATH -> listOf(R.drawable.boss_null_kernel_death_1)
+                EnemyAnimState.ATTACK -> listOf(R.drawable.boss_null_kernel_atk_1)
+                EnemyAnimState.IDLE -> listOf(R.drawable.boss_null_kernel)
+            }
         }
     }
 
@@ -376,6 +386,8 @@ fun SpriteViewport(
         enemyType == EnemyType.SLIME -> 108.dp
         enemyType == EnemyType.TURRET || enemyType == EnemyType.DATA_MIMIC -> 118.dp
         enemyType == EnemyType.CACHE_PHANTOM -> 140.dp
+        enemyType == EnemyType.CORRUPTED_ARCHITECT -> 142.dp
+        enemyType == EnemyType.NULL_KERNEL -> 168.dp
         else -> 134.dp
     }
 
@@ -467,7 +479,13 @@ fun SpriteViewport(
                                         scaleY = breathScaleY
                                         transformOrigin = TransformOrigin(0.5f, 1f)
                                     }
-                                    if ((enemyType == EnemyType.DRONE || enemyType == EnemyType.CACHE_PHANTOM) && enemyAnim != EnemyAnimState.DEATH) {
+                                    if (enemyType in setOf(
+                                            EnemyType.DRONE,
+                                            EnemyType.CACHE_PHANTOM,
+                                            EnemyType.BLUEPRINT_SENTINEL,
+                                            EnemyType.NULL_KERNEL
+                                        ) && enemyAnim != EnemyAnimState.DEATH
+                                    ) {
                                         translationY = ariaHoverY * 1.4f
                                     }
                                 },

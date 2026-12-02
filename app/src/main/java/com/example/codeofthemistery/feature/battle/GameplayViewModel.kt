@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -245,9 +246,12 @@ class GameplayViewModel(
         is SceneStep.CodeChipsStep -> step.isBoss
         is SceneStep.QuizBattleStep -> step.isBoss
         is SceneStep.CodeBattleStep -> step.isBoss
-        is SceneStep.NarrationStep -> step.enemyType == EnemyType.GOLEM ||
-            step.enemyType == EnemyType.CACHE_PHANTOM ||
-            (step.enemyType == EnemyType.DRONE && enemyMaxHp >= 150)
+        is SceneStep.NarrationStep -> step.enemyType in setOf(
+            EnemyType.GOLEM,
+            EnemyType.CACHE_PHANTOM,
+            EnemyType.CORRUPTED_ARCHITECT,
+            EnemyType.NULL_KERNEL
+        ) || (step.enemyType == EnemyType.DRONE && enemyMaxHp >= 150)
         else -> false
     }
 
@@ -749,12 +753,28 @@ class GameplayViewModel(
                 )
             } else emptyList()
 
+            val resolvedCliffhanger = if (script.chapterId == 7 && uid != null) {
+                val alignment = chapterRepository.observeAlignmentSummary(uid).first()
+                val secretClues = achievementRepository.observeClues(uid).first()
+                    .count { it.title.startsWith("[Secret Clue]") }
+                when {
+                    alignment.purgeCount > alignment.patchCount ->
+                        "ENDING B — CLEAN REBOOT: Kamu menjalankan system.reboot(hard=True). Kota terselamatkan dan seluruh monster lenyap, tetapi langit dan bangunan kembali seperti hari pertama tanpa ingatan warga akan Great Runtime Error. Hanya kamu dan Vex yang mengingat segalanya."
+                    secretClues >= 5 ->
+                        "ENDING A — TRUE KERNEL PATCH: Fragmen Secret Clues bersatu menjadi Origin Patch! Langit yang retak menutup dengan tenang; Memory Vault memulihkan ingatan seluruh warga. Vex: \"Kau membuktikan sistem yang rusak tidak selalu harus dibuang.\" ARIA: \"Kernel Bumi stabil 100%!\""
+                    else ->
+                        "ENDING C — BITWISE ROGUE: The Null Kernel berhasil disegel ke dalam Sandbox terisolasi. Warga selamat, namun garis retakan tipis ungu masih tampak di cakrawala — menjadi benih tantangan Season berikutnya."
+                }
+            } else {
+                script.cliffhangerText
+            }
+
             _uiState.update {
                 it.copy(
                     isCompleted = true,
                     earnedXp = script.rewardXp,
                     earnedPoints = script.rewardPoints,
-                    cliffhangerText = script.cliffhangerText,
+                    cliffhangerText = resolvedCliffhanger,
                     newlyUnlockedAchievements = (it.newlyUnlockedAchievements + unlocked).distinctBy { a -> a.id }
                 )
             }
