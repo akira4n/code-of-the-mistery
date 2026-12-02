@@ -194,7 +194,11 @@ fun SpriteViewport(
             EnemyType.BLUEPRINT_SENTINEL -> listOf(R.drawable.enemy_blueprint_sentinel)
             EnemyType.CORRUPTED_ARCHITECT -> listOf(R.drawable.boss_corrupted_architect)
             EnemyType.NULL_VANGUARD -> listOf(R.drawable.enemy_null_vanguard)
-            EnemyType.NULL_KERNEL -> listOf(R.drawable.boss_null_kernel)
+            EnemyType.NULL_KERNEL -> when (enemyAnim) {
+                EnemyAnimState.DEATH -> listOf(R.drawable.boss_null_kernel_death_1)
+                EnemyAnimState.ATTACK -> listOf(R.drawable.boss_null_kernel_atk_1)
+                EnemyAnimState.IDLE -> listOf(R.drawable.boss_null_kernel)
+            }
         }
     }
 
@@ -370,7 +374,8 @@ fun SpriteViewport(
         isCompact -> 96.dp
         enemyType == EnemyType.SLIME -> 108.dp
         enemyType == EnemyType.TURRET -> 118.dp
-        enemyType == EnemyType.CORRUPTED_ARCHITECT || enemyType == EnemyType.NULL_KERNEL -> 142.dp
+        enemyType == EnemyType.CORRUPTED_ARCHITECT -> 142.dp
+        enemyType == EnemyType.NULL_KERNEL -> 168.dp
         else -> 134.dp
     }
 
